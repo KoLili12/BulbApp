@@ -11,7 +11,7 @@ import SwiftUI
 struct BulbAppApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            TabBarView()
         }
     }
 }
