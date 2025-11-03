@@ -30,7 +30,7 @@ struct TabBarView: View {
     var body: some View {
         TabView {
             Tab("Feed", systemImage: "house.fill") {
-                NewFeedView()
+                NewFeedView(viewModel: NewFeedViewModel())
             }
             Tab("MyGames", systemImage: "gamecontroller.fill") {
                 StartGameView()
