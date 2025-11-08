@@ -10,6 +10,7 @@ import SwiftUI
 struct NewFeedView: View {
     
     @StateObject var viewModel: NewFeedViewModel
+    @State private var selectedCard: Card?
     
     let columns = [GridItem(.fixed(174), spacing: 14),
                    GridItem(.fixed(174), spacing: 14)]
@@ -56,6 +57,9 @@ struct NewFeedView: View {
                     HStack(spacing: 16) {
                         ForEach(viewModel.singleCards) { card in
                             MultiSingleView()
+                                .onTapGesture {
+                                    selectedCard = card
+                                }
                         }
                     }
                     .padding(.horizontal)
@@ -65,14 +69,21 @@ struct NewFeedView: View {
                     .padding(16)
                 
                 LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(viewModel.forYouCards) { itme in
+                    ForEach(viewModel.forYouCards) { card in
                         ForYouCellView()
+                            .onTapGesture {
+                                selectedCard = card
+                            }
                     }
                 }
             }
         }
+        .fullScreenCover(item: $selectedCard) { _ in
+            StartGameView()
+        }
     }
 }
+
 
 #Preview {
     NewFeedView(viewModel: NewFeedViewModel())
