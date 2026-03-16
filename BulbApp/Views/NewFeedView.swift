@@ -70,16 +70,37 @@ struct NewFeedView: View {
                 
                 LazyVGrid(columns: columns, spacing: 14) {
                     ForEach(viewModel.forYouCards) { card in
-                        ForYouCellView()
-                            .onTapGesture {
-                                selectedCard = card
-                            }
+                        ForYouCellView(
+                            imageName: card.imageName,
+                            title: card.title,
+                            author: card.author,
+                            countChallenges: card.playsCount,
+                            countViews: parseViews(card.views)
+                        )
+                        .onTapGesture {
+                            selectedCard = card
+                        }
                     }
                 }
             }
         }
         .fullScreenCover(item: $selectedCard) { _ in
             StartGameView()
+        }
+    }
+    
+    // MARK: - Helper Methods
+    private func parseViews(_ viewsString: String) -> Int {
+        let cleaned = viewsString.uppercased().replacingOccurrences(of: ",", with: "")
+        
+        if cleaned.hasSuffix("M") {
+            let number = Double(cleaned.dropLast()) ?? 0
+            return Int(number * 1_000_000)
+        } else if cleaned.hasSuffix("K") {
+            let number = Double(cleaned.dropLast()) ?? 0
+            return Int(number * 1_000)
+        } else {
+            return Int(cleaned) ?? 0
         }
     }
 }

@@ -50,7 +50,7 @@ final class NewFeedViewModel: ObservableObject {
         forYouCards = [
             Card(
                 id: 4,
-                imageName: "MockImage",
+                imageName: "1",
                 title: "Best playlist for Justin Bieber and his little friends",
                 author: "P. Diddy",
                 views: "1M",
@@ -58,7 +58,7 @@ final class NewFeedViewModel: ObservableObject {
             ),
             Card(
                 id: 5,
-                imageName: "MockImage",
+                imageName: "2",
                 title: "Chill Vibes Only",
                 author: "DJ Relax",
                 views: "2.5M",
@@ -66,7 +66,7 @@ final class NewFeedViewModel: ObservableObject {
             ),
             Card(
                 id: 6,
-                imageName: "MockImage",
+                imageName: "3",
                 title: "Party Hits 2024",
                 author: "Party Master",
                 views: "5M",
@@ -74,27 +74,11 @@ final class NewFeedViewModel: ObservableObject {
             ),
             Card(
                 id: 7,
-                imageName: "MockImage",
+                imageName: "4",
                 title: "Morning Coffee",
                 author: "Smooth Jazz",
                 views: "800K",
                 playsCount: 35
-            ),
-            Card(
-                id: 8,
-                imageName: "MockImage",
-                title: "Workout Energy",
-                author: "Fitness Pro",
-                views: "3.2M",
-                playsCount: 89
-            ),
-            Card(
-                id: 9,
-                imageName: "MockImage",
-                title: "Late Night Drive",
-                author: "Night Rider",
-                views: "1.8M",
-                playsCount: 52
             )
         ]
     }

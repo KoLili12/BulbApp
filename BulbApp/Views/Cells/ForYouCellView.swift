@@ -8,12 +8,21 @@
 import SwiftUI
 
 struct ForYouCellView: View {
-    var backgroundCard: some View {
+    
+    // MARK: - Properties
+    let imageName: String
+    let title: String
+    let author: String
+    let countChallenges: Int
+    let countViews: Int
+    
+    // MARK: - Private Views
+    private var backgroundCard: some View {
         Rectangle()
             .foregroundColor(.clear)
             .frame(width: 174, height: 260)
             .background(
-                Image("MockImage")
+                Image(imageName)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 174, height: 260)
@@ -28,7 +37,7 @@ struct ForYouCellView: View {
             .clipShape(RoundedRectangle(cornerRadius: 28))
     }
     
-    var blurView: some View {
+    private var blurView: some View {
         Rectangle()
             .foregroundColor(.clear)
             .frame(width: 174, height: 113)
@@ -46,18 +55,19 @@ struct ForYouCellView: View {
             .blur(radius: 5)
     }
     
-    var descriptionView: some View {
-        Text("Best playlist for Justin Bieber and his little friends")
+    private var titleView: some View {
+        Text(title)
             .font(
                 Font.custom("SF Pro", size: 16)
                     .weight(.bold)
             )
             .foregroundColor(.white)
             .frame(width: 149, height: 57, alignment: .bottomLeading)
+            .lineLimit(3)
     }
     
-    var authorView: some View {
-        Text("P. Diddy")
+    private var authorView: some View {
+        Text(author)
             .font(
                 Font.custom("SF Pro", size: 14)
                     .weight(.medium)
@@ -67,22 +77,41 @@ struct ForYouCellView: View {
             .opacity(0.8)
     }
     
+    // MARK: - Body
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             backgroundCard
             VStack(alignment: .leading) {
-                descriptionView
+                titleView
                 authorView
                 HStack {
-                    infoForCardView(image: "eye.fill", text: "1M")
-                    infoForCardView(image: "rectangle.fill.on.rectangle.fill", text: "43")
+                    infoForCardView(image: "eye.fill", text: formatCount(countViews))
+                    infoForCardView(image: "rectangle.fill.on.rectangle.fill", text: "\(countChallenges)")
                 }
             }
             .padding(14)
         }
     }
+    
+    // MARK: - Helper Methods
+    private func formatCount(_ count: Int) -> String {
+        switch count {
+        case 1_000_000...:
+            return String(format: "%.1fM", Double(count) / 1_000_000)
+        case 1_000...:
+            return String(format: "%.1fK", Double(count) / 1_000)
+        default:
+            return "\(count)"
+        }
+    }
 }
 
 #Preview {
-    ForYouCellView()
+    ForYouCellView(
+        imageName: "MockImage",
+        title: "Best playlist for Justin Bieber and his little friends",
+        author: "P. Diddy",
+        countChallenges: 43,
+        countViews: 1_000_000
+    )
 }

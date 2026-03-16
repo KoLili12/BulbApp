@@ -7,8 +7,6 @@
 
 import Foundation
 
-import Foundation
-
 struct Card: Codable, Hashable, Identifiable {
     let id: Int
     let imageName: String
