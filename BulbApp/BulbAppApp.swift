@@ -9,9 +9,18 @@ import SwiftUI
 
 @main
 struct BulbAppApp: App {
+    @State private var isLoggedIn: Bool = false
+    
     var body: some Scene {
         WindowGroup {
-            TabBarView()
+            Group {
+                if isLoggedIn {
+                    TabBarView()
+                } else {
+                    LoginView(isLoggedIn: $isLoggedIn)
+                }
+            }
+            .animation(.default, value: isLoggedIn)
         }
     }
 }
