@@ -15,7 +15,7 @@ struct BulbAppApp: App {
         WindowGroup {
             Group {
                 if isLoggedIn {
-                    TabBarView()
+                    MainView()
                 } else {
                     LoginView(isLoggedIn: $isLoggedIn)
                 }

@@ -9,33 +9,58 @@ import SwiftUI
 
 struct TopChallengesCardView: View {
     let onExit: () -> Void
-        let challengeType: ChallengeType
-        let challenges: [String]
+    let challengeType: ChallengeType
+    let challenges: [String]
+    
+    @State private var currentIndex: Int = 0
+    
+    enum ChallengeType {
+        case dare
+        case truth
         
-        @State private var currentIndex: Int = 0
-        
-        enum ChallengeType {
-            case dare
-            case truth
-            
-            var title: String {
-                switch self {
-                case .dare: return "Dare"
-                case .truth: return "Truth"
-                }
-            }
-            
-            var color: Color {
-                switch self {
-                case .dare: return Color(red: 0.4, green: 0.2, blue: 0.9)
-                case .truth: return Color(red: 0.2, green: 0.6, blue: 0.9)
-                }
+        var title: String {
+            switch self {
+            case .dare: return "Dare"
+            case .truth: return "Truth"
             }
         }
         
-        var body: some View {
+        var color: Color {
+            switch self {
+            case .dare: return Color(red: 0.4, green: 0.2, blue: 0.9)
+            case .truth: return Color(red: 0.2, green: 0.6, blue: 0.9)
+            }
+        }
+    }
+    
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            // Градиентный прогресс ПОД карточкой
+            GeometryReader { geo in
+                let progress = Double(currentIndex + 1) / Double(challenges.count)
+                
+                RoundedRectangle(cornerRadius: 28)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color(hex: "86F7EA"),
+                                Color(hex: "58A2F7")
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .mask(alignment: .leading) {
+                        Rectangle()
+                            .frame(width: geo.size.width * progress)
+                    }
+                    .animation(.easeInOut(duration: 0.3), value: currentIndex)
+            }
+            .offset(y: 8)
+            
+            // Основная карточка
             VStack(spacing: 0) {
-                // Header
+                Spacer(minLength: 50)
                 HStack {
                     Button(action: onExit) {
                         HStack(spacing: 4) {
@@ -66,7 +91,6 @@ struct TopChallengesCardView: View {
                 .padding(.top, 16)
                 .padding(.bottom, 12)
                 
-                // Challenge text with swipe
                 TabView(selection: $currentIndex) {
                     ForEach(challenges.indices, id: \.self) { index in
                         Text(challenges[index])
@@ -80,71 +104,55 @@ struct TopChallengesCardView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                
-                // Page indicators
-                HStack(spacing: 8) {
-                    ForEach(challenges.indices, id: \.self) { index in
-                        Circle()
-                            .fill(index == currentIndex ? challengeType.color : Color.gray.opacity(0.3))
-                            .frame(
-                                width: currentIndex == index ? 10 : 8,
-                                height: currentIndex == index ? 10 : 8
-                            )
-                            .animation(.easeInOut(duration: 0.2), value: currentIndex)
-                    }
-                }
-                .padding(.bottom, 20)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 200)
+            .frame(minHeight: 200)
             .background(.white)
             .clipShape(RoundedRectangle(cornerRadius: 28))
-            .overlay(
-                RoundedRectangle(cornerRadius: 28)
-                    .stroke(Color.black.opacity(0.08), lineWidth: 1)
+        }
+        .frame(height: 206) // 200 + offset
+        .shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 4)
+    }
+}
+
+// MARK: - Preview
+
+#Preview {
+    ZStack {
+        Color(red: 0.4, green: 0.2, blue: 0.9)
+            .ignoresSafeArea()
+        
+        VStack {
+            TopChallengesCardView(
+                onExit: {},
+                challengeType: .dare,
+                challenges: [
+                    "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
+                    "Do 10 push-ups right now!",
+                    "Speak in a British accent for the next 3 rounds.",
+                    "Let the group pick a song and you must dance to it.",
+                    "Call a friend and sing Happy Birthday to them.",
+                    "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
+                    "Do 10 push-ups right now!",
+                    "Speak in a British accent for the next 3 rounds.",
+                    "Let the group pick a song and you must dance to it.",
+                    "Call a friend and sing Happy Birthday to them.",
+                    "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
+                    "Do 10 push-ups right now!",
+                    "Speak in a British accent for the next 3 rounds.",
+                    "Let the group pick a song and you must dance to it.",
+                    "Call a friend and sing Happy Birthday to them.",
+                    "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
+                    "Do 10 push-ups right now!",
+                    "Speak in a British accent for the next 3 rounds.",
+                    "Let the group pick a song and you must dance to it.",
+                    "Call a friend and sing Happy Birthday to them.",
+                    
+                ]
             )
-            .shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 4)
-        }
-    }
-
-    // MARK: - Preview
-
-    #Preview {
-        ZStack {
-            Color(red: 0.4, green: 0.2, blue: 0.9)
-                .ignoresSafeArea()
             
-            VStack {
-                TopChallengesCardView(
-                    onExit: {},
-                    challengeType: .dare,
-                    challenges: [
-                        "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-                        "Do 10 push-ups right now!",
-                        "Speak in a British accent for the next 3 rounds.",
-                        "Let the group pick a song and you must dance to it.",
-                        "Call a friend and sing Happy Birthday to them.",
-                        "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-                        "Do 10 push-ups right now!",
-                        "Speak in a British accent for the next 3 rounds.",
-                        "Let the group pick a song and you must dance to it.",
-                        "Call a friend and sing Happy Birthday to them.",
-                        "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-                        "Do 10 push-ups right now!",
-                        "Speak in a British accent for the next 3 rounds.",
-                        "Let the group pick a song and you must dance to it.",
-                        "Call a friend and sing Happy Birthday to them.",
-                        "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-                        "Do 10 push-ups right now!",
-                        "Speak in a British accent for the next 3 rounds.",
-                        "Let the group pick a song and you must dance to it.",
-                        "Call a friend and sing Happy Birthday to them.",
-                        
-                    ]
-                )
-                .padding(.horizontal, 16)
-                
-                Spacer()
-            }
+            Spacer()
         }
+        .ignoresSafeArea()
     }
+}

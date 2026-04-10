@@ -2,7 +2,7 @@ import SwiftUI
 
 struct LoginView: View {
     @State private var viewModel = LoginViewModel()
-    @StateObject private var gameState = GameState()
+    @StateObject private var touchViewModel = TouchGameViewModel()
     @Binding var isLoggedIn: Bool
 
     var body: some View {
@@ -26,17 +26,17 @@ struct LoginView: View {
     private var gameLayer: some View {
         GeometryReader { geo in
             ZStack {
-                ForEach(gameState.circles) { circle in
+                ForEach(touchViewModel.circles) { circle in
                     CircleView(
                         circle: circle,
-                        isWinner: gameState.winnerId == circle.id
+                        isWinner: touchViewModel.winnerId == circle.id
                     )
                     .animation(.easeInOut, value: circle.position)
                     .position(circle.position)
                 }
 
                 MultitouchView(
-                    gameState: gameState,
+                    viewModel: touchViewModel,
                     safeAreaTop: geo.safeAreaInsets.top
                 )
             }
@@ -56,7 +56,8 @@ struct LoginView: View {
             AuthButtonsView(
                 onApple: { /* TODO */ },
                 onGoogle: { /* TODO */ },
-                onEmail: { /* TODO */
+                onEmail: {
+                    /* TODO */
                     isLoggedIn = true
                 }
             )

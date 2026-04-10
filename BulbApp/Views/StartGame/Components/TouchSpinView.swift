@@ -24,7 +24,7 @@ struct TouchSpinView: View {
             } label: {
                 createSpinTouchButton(name: "Spin", image: "bottle", isSelected: selectedOption == .spin)
             }
-
+            
         }
     }
     
@@ -34,7 +34,7 @@ struct TouchSpinView: View {
             .frame(width: 160, height: 160)
             .foregroundColor(isSelected ?
                              Color(red: 0.35, green: 0, blue: 0.81) :
-                             Color(red: 0.94, green: 0.94, blue: 0.94)
+                                Color(red: 0.94, green: 0.94, blue: 0.94)
             )
             .overlay {
                 VStack(spacing: 12) {
@@ -44,13 +44,13 @@ struct TouchSpinView: View {
                         .frame(width: 157, height: 88)
                     Text(name)
                         .font(
-                          Font.custom("SF Pro", size: 18)
-                            .weight(.medium)
+                            Font.custom("SF Pro", size: 18)
+                                .weight(.medium)
                         )
                         .foregroundColor(isSelected ? .white : Color(red: 0.03, green: 0.03, blue: 0.03))
                 }
             }
-            
+        
     }
 }
 

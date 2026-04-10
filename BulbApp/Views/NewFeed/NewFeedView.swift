@@ -56,7 +56,7 @@ struct NewFeedView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 16) {
                         ForEach(viewModel.singleCards) { card in
-                            MultiSingleView()
+                            MultiSingleView(image: card.imageName, title: card.title)
                                 .onTapGesture {
                                     selectedCard = card
                                 }

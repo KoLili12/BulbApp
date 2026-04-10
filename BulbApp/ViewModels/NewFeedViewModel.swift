@@ -22,7 +22,7 @@ final class NewFeedViewModel: ObservableObject {
         singleCards = [
             Card(
                 id: 1,
-                imageName: "halloween_image",
+                imageName: "MockImage1",
                 title: "Halloween",
                 author: "",
                 views: "",
@@ -30,16 +30,8 @@ final class NewFeedViewModel: ObservableObject {
             ),
             Card(
                 id: 2,
-                imageName: "summer_image",
+                imageName: "MockImage2",
                 title: "Summer Vibes",
-                author: "",
-                views: "",
-                playsCount: 0
-            ),
-            Card(
-                id: 3,
-                imageName: "workout_image",
-                title: "Workout",
                 author: "",
                 views: "",
                 playsCount: 0

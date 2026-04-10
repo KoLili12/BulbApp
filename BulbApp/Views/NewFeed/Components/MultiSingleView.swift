@@ -9,12 +9,15 @@ import SwiftUI
 
 struct MultiSingleView: View {
     
+    let image: String
+    let title: String
+    
     var backgroundCard: some View {
         Rectangle()
             .foregroundColor(.clear)
             .frame(width: 236, height: 160)
             .background(
-                Image("MockImage1")
+                Image(image)
                     .resizable()
                     .aspectRatio(contentMode: .fill)
                     .frame(width: 236, height: 160)
@@ -49,7 +52,7 @@ struct MultiSingleView: View {
     }
     
     var descriptionView: some View {
-        Text("Halloween")
+        Text(title)
             .font(
                 Font.custom("SF Pro", size: 16)
                     .weight(.bold)
@@ -70,5 +73,5 @@ struct MultiSingleView: View {
 }
 
 #Preview {
-    MultiSingleView()
+    MultiSingleView(image: "MockImage1", title: "Halloween")
 }
