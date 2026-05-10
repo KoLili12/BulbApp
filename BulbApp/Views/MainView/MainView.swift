@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct MainView: View {
+    @Environment(\.appEnvironment) private var env
+    
     let columns = [
         GridItem(.flexible(), spacing: 12),
         GridItem(.flexible(), spacing: 12)
@@ -65,7 +67,7 @@ struct MainView: View {
                 }
                 .padding(.horizontal, 20)
                 Spacer()
-                NewFeedView(viewModel: NewFeedViewModel())
+                NewFeedView(feedService: env.feedService)
             }
         }
     }

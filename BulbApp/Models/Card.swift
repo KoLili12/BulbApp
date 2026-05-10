@@ -12,7 +12,7 @@ struct Card: Codable, Hashable, Identifiable {
     let imageName: String
     let title: String
     let author: String
-    let views: String
+    let views: Int
     let playsCount: Int
     
     enum CodingKeys: String, CodingKey {

@@ -9,69 +9,39 @@ import SwiftUI
 import Combine
 
 // MARK: - ViewModel
+@MainActor
 final class NewFeedViewModel: ObservableObject {
+    private let feedService: FeedService
+    
     @Published var singleCards: [Card] = []
     @Published var forYouCards: [Card] = []
     
-    init() {
-        loadMockData()
+    // State properties
+    @Published var isLoading: Bool = false
+    @Published var errorMessage: String? = nil
+    
+    init(feedService: FeedService) {
+        self.feedService = feedService
     }
     
-    func loadMockData() {
-        // Mock данные для Single секции
-        singleCards = [
-            Card(
-                id: 1,
-                imageName: "MockImage1",
-                title: "Halloween",
-                author: "",
-                views: "",
-                playsCount: 0
-            ),
-            Card(
-                id: 2,
-                imageName: "MockImage2",
-                title: "Summer Vibes",
-                author: "",
-                views: "",
-                playsCount: 0
-            )
-        ]
+    func load() async {
+        defer {
+            isLoading = false
+        }
+        isLoading = true
+        async let singleCards = feedService.fetchSingleCards()
+        async let multipleCards = feedService.fetchForYouCards()
         
-        // Mock данные для For You секции
-        forYouCards = [
-            Card(
-                id: 4,
-                imageName: "1",
-                title: "Best playlist for Justin Bieber and his little friends",
-                author: "P. Diddy",
-                views: "1M",
-                playsCount: 43
-            ),
-            Card(
-                id: 5,
-                imageName: "2",
-                title: "Chill Vibes Only",
-                author: "DJ Relax",
-                views: "2.5M",
-                playsCount: 67
-            ),
-            Card(
-                id: 6,
-                imageName: "3",
-                title: "Party Hits 2024",
-                author: "Party Master",
-                views: "5M",
-                playsCount: 120
-            ),
-            Card(
-                id: 7,
-                imageName: "4",
-                title: "Morning Coffee",
-                author: "Smooth Jazz",
-                views: "800K",
-                playsCount: 35
-            )
-        ]
+        do {
+            self.singleCards = try await singleCards
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+
+        do {
+            forYouCards = try await multipleCards
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 }

@@ -30,10 +30,10 @@ struct TabBarView: View {
     var body: some View {
         TabView {
             Tab("Feed", systemImage: "house.fill") {
-                NewFeedView(viewModel: NewFeedViewModel())
+                NewFeedView(feedService: MockFeedService())
             }
             Tab("MyGames", systemImage: "gamecontroller.fill") {
-                StartGameView()
+                StartGameView(cardId: Card.mockForYou[0].id, gameService: MockGameService())
             }
             Tab(role: .search) {
                 SearchView()

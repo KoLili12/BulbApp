@@ -8,11 +8,19 @@
 import SwiftUI
 
 struct StartGameView: View {
+    @StateObject private var viewModel: StartGameViewModel
     @Environment(\.dismiss) var dismiss
     @State private var isStartGame = false
     
+    let cardId: Int
+    
+    init(cardId: Int, gameService: GameService) {
+        self.cardId = cardId
+        _viewModel = StateObject(wrappedValue: StartGameViewModel(gameService: gameService))
+    }
+    
     var interviewYourselfTextView: some View {
-        Text("Interview yourself")
+        Text(viewModel.questionPack?.title ?? "")
             .font(
                 Font.custom("SF Pro", size: 26)
                     .weight(.bold)
@@ -36,7 +44,7 @@ struct StartGameView: View {
     }
     
     var authorTextView: some View {
-        Text("Diane Morgan")
+        Text(viewModel.questionPack?.author ?? "")
             .font(Font.custom("SF Pro", size: 16))
             .foregroundColor(.black)
     }
@@ -73,7 +81,7 @@ struct StartGameView: View {
             
             
             HStack(alignment: .center, spacing: 10) {
-                Text("Why are pyramids that shape — is it to stop homeless people sleeping on them?")
+                Text(viewModel.questionPack?.questions[0].text ?? "")
                     .font(Font.custom("SF Pro", size: 18))
                     .foregroundColor(.black)
                     .frame(width: 282.79517, alignment: .topLeading)
@@ -157,8 +165,8 @@ struct StartGameView: View {
                     .padding(.bottom, 26)
                 
                 HStack {
-                    infoCardStartGame(icon: "rectangle.fill.on.rectangle.fill", text: "32 cards")
-                    infoCardStartGame(icon: "gamecontroller.fill", text: "43.5K plays")
+                    infoCardStartGame(icon: "rectangle.fill.on.rectangle.fill", text: "\(viewModel.questionPack?.questions.count ?? 0) card")
+                    infoCardStartGame(icon: "gamecontroller.fill", text: "\(viewModel.questionPack?.playsCount ?? 0) playes")
                 }
                 .padding(.trailing, 130)
                 .padding(.bottom, 26)
@@ -182,9 +190,12 @@ struct StartGameView: View {
             }
             .padding(32)
         }
+        .task {
+            await viewModel.load(cardId: cardId)
+        }
     }
 }
 
 #Preview {
-    StartGameView()
+    StartGameView(cardId: Card.mockForYou[0].id, gameService: MockGameService())
 }

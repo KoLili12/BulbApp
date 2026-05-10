@@ -9,8 +9,14 @@ import SwiftUI
 
 struct NewFeedView: View {
     
-    @StateObject var viewModel: NewFeedViewModel
+    @Environment(\.appEnvironment) private var env
+    
+    @StateObject private var viewModel: NewFeedViewModel
     @State private var selectedCard: Card?
+    
+    init(feedService: FeedService) {
+        _viewModel = StateObject(wrappedValue: NewFeedViewModel(feedService: feedService))
+    }
     
     let columns = [GridItem(.fixed(174), spacing: 14),
                    GridItem(.fixed(174), spacing: 14)]
@@ -75,7 +81,7 @@ struct NewFeedView: View {
                             title: card.title,
                             author: card.author,
                             countChallenges: card.playsCount,
-                            countViews: parseViews(card.views)
+                            countViews: card.views
                         )
                         .onTapGesture {
                             selectedCard = card
@@ -84,28 +90,31 @@ struct NewFeedView: View {
                 }
             }
         }
-        .fullScreenCover(item: $selectedCard) { _ in
-            StartGameView()
+        .fullScreenCover(item: $selectedCard) { card in
+            StartGameView(cardId: card.id, gameService: env.gameService)
+        }
+        .task {
+            await viewModel.load()
         }
     }
     
-    // MARK: - Helper Methods
-    private func parseViews(_ viewsString: String) -> Int {
-        let cleaned = viewsString.uppercased().replacingOccurrences(of: ",", with: "")
-        
-        if cleaned.hasSuffix("M") {
-            let number = Double(cleaned.dropLast()) ?? 0
-            return Int(number * 1_000_000)
-        } else if cleaned.hasSuffix("K") {
-            let number = Double(cleaned.dropLast()) ?? 0
-            return Int(number * 1_000)
-        } else {
-            return Int(cleaned) ?? 0
-        }
-    }
+//    // MARK: - Helper Methods
+//    private func parseViews(_ viewsString: String) -> Int {
+//        let cleaned = viewsString.uppercased().replacingOccurrences(of: ",", with: "")
+//        
+//        if cleaned.hasSuffix("M") {
+//            let number = Double(cleaned.dropLast()) ?? 0
+//            return Int(number * 1_000_000)
+//        } else if cleaned.hasSuffix("K") {
+//            let number = Double(cleaned.dropLast()) ?? 0
+//            return Int(number * 1_000)
+//        } else {
+//            return Int(cleaned) ?? 0
+//        }
+//    }
 }
 
 
 #Preview {
-    NewFeedView(viewModel: NewFeedViewModel())
+    NewFeedView(feedService: MockFeedService())
 }

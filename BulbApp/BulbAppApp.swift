@@ -22,5 +22,6 @@ struct BulbAppApp: App {
             }
             .animation(.default, value: isLoggedIn)
         }
+        .environment(\.appEnvironment, .mock)
     }
 }
