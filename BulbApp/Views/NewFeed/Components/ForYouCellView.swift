@@ -2,21 +2,17 @@
 //  ForYouCellView.swift
 //  BulbApp
 //
-//  Created by Николай Жирнов on 03.11.2025.
-//
 
 import SwiftUI
 
 struct ForYouCellView: View {
-    
-    // MARK: - Properties
+
     let imageName: String
     let title: String
     let author: String
-    let countChallenges: Int
-    let countViews: Int
-    
-    // MARK: - Private Views
+    let countCards: Int
+    let countPlays: Int
+
     private var backgroundCard: some View {
         Rectangle()
             .foregroundColor(.clear)
@@ -36,7 +32,7 @@ struct ForYouCellView: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: 28))
     }
-    
+
     private var blurView: some View {
         Rectangle()
             .foregroundColor(.clear)
@@ -54,7 +50,7 @@ struct ForYouCellView: View {
             )
             .blur(radius: 5)
     }
-    
+
     private var titleView: some View {
         Text(title)
             .font(
@@ -65,7 +61,7 @@ struct ForYouCellView: View {
             .frame(width: 149, height: 57, alignment: .bottomLeading)
             .lineLimit(3)
     }
-    
+
     private var authorView: some View {
         Text(author)
             .font(
@@ -76,8 +72,7 @@ struct ForYouCellView: View {
             .frame(width: 149, height: 16, alignment: .topLeading)
             .opacity(0.8)
     }
-    
-    // MARK: - Body
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             backgroundCard
@@ -85,23 +80,11 @@ struct ForYouCellView: View {
                 titleView
                 authorView
                 HStack {
-                    infoForCardView(image: "eye.fill", text: formatCount(countViews))
-                    infoForCardView(image: "rectangle.fill.on.rectangle.fill", text: "\(countChallenges)")
+                    infoForCardView(image: "eye.fill", text: countPlays.compactCountString)
+                    infoForCardView(image: "rectangle.fill.on.rectangle.fill", text: countCards.compactCountString)
                 }
             }
             .padding(14)
-        }
-    }
-    
-    // MARK: - Helper Methods
-    private func formatCount(_ count: Int) -> String {
-        switch count {
-        case 1_000_000...:
-            return String(format: "%.1fM", Double(count) / 1_000_000)
-        case 1_000...:
-            return String(format: "%.1fK", Double(count) / 1_000)
-        default:
-            return "\(count)"
         }
     }
 }
@@ -111,7 +94,7 @@ struct ForYouCellView: View {
         imageName: "MockImage",
         title: "Best playlist for Justin Bieber and his little friends",
         author: "P. Diddy",
-        countChallenges: 43,
-        countViews: 1_000_000
+        countCards: 43,
+        countPlays: 1_000_000
     )
 }

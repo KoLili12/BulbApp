@@ -2,44 +2,39 @@
 //  NewFeedViewModel.swift
 //  BulbApp
 //
-//  Created by Николай Жирнов on 03.11.2025.
-//
 
 import SwiftUI
 import Combine
 
-// MARK: - ViewModel
 @MainActor
 final class NewFeedViewModel: ObservableObject {
     private let feedService: FeedService
-    
-    @Published var singleCards: [Card] = []
-    @Published var forYouCards: [Card] = []
-    
-    // State properties
+
+    @Published var singlePacks: [Pack] = []
+    @Published var forYouPacks: [Pack] = []
+
     @Published var isLoading: Bool = false
     @Published var errorMessage: String? = nil
-    
+
     init(feedService: FeedService) {
         self.feedService = feedService
     }
-    
+
     func load() async {
-        defer {
-            isLoading = false
-        }
+        defer { isLoading = false }
         isLoading = true
-        async let singleCards = feedService.fetchSingleCards()
-        async let multipleCards = feedService.fetchForYouCards()
-        
+
+        async let singles = feedService.fetchSinglePacks()
+        async let forYou = feedService.fetchForYouPacks()
+
         do {
-            self.singleCards = try await singleCards
+            self.singlePacks = try await singles
         } catch {
             errorMessage = error.localizedDescription
         }
 
         do {
-            forYouCards = try await multipleCards
+            self.forYouPacks = try await forYou
         } catch {
             errorMessage = error.localizedDescription
         }

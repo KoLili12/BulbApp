@@ -2,25 +2,43 @@
 //  Card.swift
 //  BulbApp
 //
-//  Created by Николай Жирнов on 03.11.2025.
-//
 
 import Foundation
 
 struct Card: Codable, Hashable, Identifiable {
-    let id: Int
-    let imageName: String
-    let title: String
-    let author: String
-    let views: Int
-    let playsCount: Int
-    
+    let id: UUID
+    let packID: UUID
+    let type: CardType
+    let text: String
+    let mediaURL: String?
+    let mediaType: MediaType?
+    let sortOrder: Int
+
     enum CodingKeys: String, CodingKey {
         case id
-        case imageName = "image_name"
-        case title
-        case author
-        case views
-        case playsCount = "tracks_count"
+        case packID = "pack_id"
+        case type
+        case text
+        case mediaURL = "media_url"
+        case mediaType = "media_type"
+        case sortOrder = "sort_order"
+    }
+
+    init(
+        id: UUID,
+        packID: UUID,
+        type: CardType,
+        text: String,
+        mediaURL: String? = nil,
+        mediaType: MediaType? = nil,
+        sortOrder: Int = 0
+    ) {
+        self.id = id
+        self.packID = packID
+        self.type = type
+        self.text = text
+        self.mediaURL = mediaURL
+        self.mediaType = mediaType
+        self.sortOrder = sortOrder
     }
 }

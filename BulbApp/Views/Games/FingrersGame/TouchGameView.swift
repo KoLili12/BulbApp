@@ -2,31 +2,33 @@
 //  TouchGameView.swift
 //  BulbApp
 //
-//  Created by Николай Жирнов on 19.12.2025.
-//
 
 import SwiftUI
 
 struct TouchGameView: View {
+    let cards: [Card]
+
     @StateObject private var viewModel = TouchGameViewModel()
     @Environment(\.dismiss) private var dismiss
+    @State private var currentCardIndex: Int = 0
 
-    private let challenges: [String] = [
-        "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-        "Do 10 push-ups right now!",
-        "Speak in a British accent for the next 3 rounds.",
-        "Let the group pick a song and you must dance to it.",
-        "Call a friend and sing Happy Birthday to them.",
-        "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-        "Do 10 push-ups right now!",
-        "Speak in a British accent for the next 3 rounds.",
-        "Let the group pick a song and you must dance to it.",
-        "Call a friend and sing Happy Birthday to them."
-    ]
+    private var currentCardType: CardType? {
+        guard cards.indices.contains(currentCardIndex) else { return nil }
+        return cards[currentCardIndex].type
+    }
+
+    private var backgroundColor: Color {
+        switch currentCardType {
+        case .truth: return Color(red: 0.52, green: 0.77, blue: 0)
+        case .dare: return Color(red: 0.4, green: 0.2, blue: 0.9)
+        case nil: return Color(red: 0.4, green: 0.2, blue: 0.9)
+        }
+    }
 
     var body: some View {
         ZStack {
-            Color(red: 0.4, green: 0.2, blue: 0.9)
+            backgroundColor
+                .animation(.easeInOut(duration: 0.3), value: currentCardType)
                 .ignoresSafeArea()
 
             ForEach(viewModel.circles) { circle in
@@ -55,8 +57,8 @@ struct TouchGameView: View {
             VStack {
                 TopChallengesCardView(
                     onExit: { dismiss() },
-                    challengeType: .dare,
-                    challenges: challenges
+                    cards: cards,
+                    currentIndex: $currentCardIndex
                 )
                 .ignoresSafeArea()
                 Spacer()
@@ -66,5 +68,5 @@ struct TouchGameView: View {
 }
 
 #Preview {
-    TouchGameView()
+    TouchGameView(cards: Pack.mockInterviewYourself.cards)
 }

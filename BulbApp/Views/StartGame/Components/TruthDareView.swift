@@ -2,51 +2,49 @@
 //  TruthDareView.swift
 //  BulbApp
 //
-//  Created by Николай Жирнов on 05.11.2025.
-//
+
 import SwiftUI
 
 struct TruthDareView: View {
-    @State private var truthCount = 20
-    @State private var dareCount = 12
-    @State private var selectedOption: String? = nil
-    
+    let truthCount: Int
+    let dareCount: Int
+
+    @Binding var truthSelected: Bool
+    @Binding var dareSelected: Bool
+
     var body: some View {
         VStack(spacing: 0) {
-            
-            // Truth Button
-            Button(action: {
-                selectedOption = "truth"
-            }) {
+            Button(action: { truthSelected.toggle() }) {
                 optionRow(
                     title: "Truth",
                     image: "eye",
                     count: truthCount,
-                    isSelected: selectedOption == "truth"
+                    isSelected: truthSelected
                 )
             }
-            
-            Divider()
-                .background(Color.gray.opacity(0.2))
-                .padding(.horizontal, 20)
-            
-            // Dare Button
-            Button(action: {
-                selectedOption = "dare"
-            }) {
+
+            Rectangle()
+                .fill(
+                    truthSelected && dareSelected
+                        ? Color(red: 0.35, green: 0, blue: 0.81)
+                        : Color.gray.opacity(0.2)
+                )
+                .frame(height: 1)
+                .padding(.horizontal, truthSelected && dareSelected ? 0 : 20)
+
+            Button(action: { dareSelected.toggle() }) {
                 optionRow(
                     title: "Dare",
                     image: "lips",
                     count: dareCount,
-                    isSelected: selectedOption == "dare"
+                    isSelected: dareSelected
                 )
             }
         }
-        .background(Color(red: 0.94, green: 0.94, blue: 0.94))
-        .cornerRadius(25)
         .frame(height: 162)
+        .glossyBackground(color: Color(red: 0.94, green: 0.94, blue: 0.94), cornerRadius: 25)
     }
-    
+
     @ViewBuilder
     private func optionRow(title: String, image: String, count: Int, isSelected: Bool) -> some View {
         HStack {
@@ -58,9 +56,9 @@ struct TruthDareView: View {
             Text(title)
                 .font(.system(size: 18, weight: .medium))
                 .foregroundColor(isSelected ? .white : .black)
-            
+
             Spacer()
-            
+
             Text("\(count)")
                 .font(.system(size: 16, weight: .medium))
                 .opacity(0.7)
@@ -68,11 +66,11 @@ struct TruthDareView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
-            isSelected ?
-            Color(red: 0.35, green: 0, blue: 0.81) :
-            Color(red: 0.94, green: 0.94, blue: 0.94)
+            isSelected
+                ? Color(red: 0.35, green: 0, blue: 0.81)
+                : Color.clear
         )
     }
 }
-

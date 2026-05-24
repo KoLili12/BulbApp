@@ -8,10 +8,12 @@ import SwiftUI
 struct AppEnvironment {
     var feedService: FeedService
     var gameService: GameService
+    var profileService: ProfileService
 
     static let mock = AppEnvironment(
         feedService: MockFeedService(),
-        gameService: MockGameService()
+        gameService: MockGameService(),
+        profileService: MockProfileService()
     )
 }
 

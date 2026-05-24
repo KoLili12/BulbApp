@@ -2,8 +2,6 @@
 //  StartGameViewModel.swift
 //  BulbApp
 //
-//  Created by Николай Жирнов on 25.04.2026.
-//
 
 import Foundation
 import Combine
@@ -11,25 +9,30 @@ import Combine
 @MainActor
 final class StartGameViewModel: ObservableObject {
     private let gameService: GameService
-    
+
     @Published var isLoading: Bool = false
     @Published var messageError: Error?
-    
-    @Published var questionPack: QuestionPack?
-    
+
+    @Published var pack: Pack?
+
+    var truthCount: Int {
+        pack?.cards.filter { $0.type == .truth }.count ?? 0
+    }
+
+    var dareCount: Int {
+        pack?.cards.filter { $0.type == .dare }.count ?? 0
+    }
+
     init(gameService: GameService) {
         self.gameService = gameService
     }
-    
-    func load(cardId: Int) async {
-        defer {
-            isLoading = false
-        }
+
+    func load(packID: UUID) async {
+        defer { isLoading = false }
         isLoading = true
-        async let questionPack: QuestionPack? = gameService.fetchPack(id: cardId)
-        
+
         do {
-            self.questionPack = try await questionPack
+            self.pack = try await gameService.fetchPack(id: packID)
         } catch {
             messageError = error
         }

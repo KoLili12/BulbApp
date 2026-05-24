@@ -2,43 +2,39 @@
 //  TopChallengesCardView.swift
 //  BulbApp
 //
-//  Created by Николай Жирнов on 23.12.2025.
-//
 
 import SwiftUI
 
 struct TopChallengesCardView: View {
     let onExit: () -> Void
-    let challengeType: ChallengeType
-    let challenges: [String]
-    
-    @State private var currentIndex: Int = 0
-    
-    enum ChallengeType {
-        case dare
-        case truth
-        
-        var title: String {
-            switch self {
-            case .dare: return "Dare"
-            case .truth: return "Truth"
-            }
-        }
-        
-        var color: Color {
-            switch self {
-            case .dare: return Color(red: 0.4, green: 0.2, blue: 0.9)
-            case .truth: return Color(red: 0.2, green: 0.6, blue: 0.9)
-            }
+    let cards: [Card]
+    @Binding var currentIndex: Int
+
+    private var currentCard: Card? {
+        cards.indices.contains(currentIndex) ? cards[currentIndex] : nil
+    }
+
+    private var typeTitle: String {
+        switch currentCard?.type {
+        case .truth: return "Truth"
+        case .dare: return "Dare"
+        case nil: return ""
         }
     }
-    
+
+    private var typeColor: Color {
+        switch currentCard?.type {
+        case .truth: return Color(red: 0.52, green: 0.77, blue: 0)
+        case .dare: return Color(red: 0.4, green: 0.2, blue: 0.9)
+        case nil: return .gray
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            // Градиентный прогресс ПОД карточкой
             GeometryReader { geo in
-                let progress = Double(currentIndex + 1) / Double(challenges.count)
-                
+                let progress = cards.isEmpty ? 0 : Double(currentIndex + 1) / Double(cards.count)
+
                 RoundedRectangle(cornerRadius: 28)
                     .fill(
                         LinearGradient(
@@ -57,8 +53,7 @@ struct TopChallengesCardView: View {
                     .animation(.easeInOut(duration: 0.3), value: currentIndex)
             }
             .offset(y: 8)
-            
-            // Основная карточка
+
             VStack(spacing: 0) {
                 Spacer(minLength: 50)
                 HStack {
@@ -71,29 +66,30 @@ struct TopChallengesCardView: View {
                         }
                         .foregroundColor(.black.opacity(0.7))
                     }
-                    
+
                     Spacer()
-                    
-                    Text("\(currentIndex + 1)/\(challenges.count)")
+
+                    Text("\(currentIndex + 1)/\(cards.count)")
                         .font(.system(size: 16, weight: .medium))
                         .foregroundColor(.black.opacity(0.7))
                 }
                 .overlay {
-                    Text(challengeType.title)
+                    Text(typeTitle)
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 1)
-                        .background(challengeType.color)
+                        .background(typeColor)
                         .clipShape(Capsule())
+                        .animation(.easeInOut(duration: 0.3), value: typeTitle)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 16)
                 .padding(.bottom, 12)
-                
+
                 TabView(selection: $currentIndex) {
-                    ForEach(challenges.indices, id: \.self) { index in
-                        Text(challenges[index])
+                    ForEach(cards.indices, id: \.self) { index in
+                        Text(cards[index].text)
                             .font(.system(size: 18, weight: .semibold))
                             .foregroundColor(.black)
                             .multilineTextAlignment(.leading)
@@ -110,49 +106,40 @@ struct TopChallengesCardView: View {
             .background(.white)
             .clipShape(RoundedRectangle(cornerRadius: 28))
         }
-        .frame(height: 206) // 200 + offset
+        .frame(height: 206)
         .shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 4)
     }
 }
 
-// MARK: - Preview
-
 #Preview {
-    ZStack {
-        Color(red: 0.4, green: 0.2, blue: 0.9)
+    StatefulPreviewWrapper(0) { binding in
+        ZStack {
+            Color(red: 0.4, green: 0.2, blue: 0.9)
+                .ignoresSafeArea()
+
+            VStack {
+                TopChallengesCardView(
+                    onExit: {},
+                    cards: Pack.mockInterviewYourself.cards,
+                    currentIndex: binding
+                )
+                Spacer()
+            }
             .ignoresSafeArea()
-        
-        VStack {
-            TopChallengesCardView(
-                onExit: {},
-                challengeType: .dare,
-                challenges: [
-                    "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-                    "Do 10 push-ups right now!",
-                    "Speak in a British accent for the next 3 rounds.",
-                    "Let the group pick a song and you must dance to it.",
-                    "Call a friend and sing Happy Birthday to them.",
-                    "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-                    "Do 10 push-ups right now!",
-                    "Speak in a British accent for the next 3 rounds.",
-                    "Let the group pick a song and you must dance to it.",
-                    "Call a friend and sing Happy Birthday to them.",
-                    "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-                    "Do 10 push-ups right now!",
-                    "Speak in a British accent for the next 3 rounds.",
-                    "Let the group pick a song and you must dance to it.",
-                    "Call a friend and sing Happy Birthday to them.",
-                    "Dance the Trump dance without music for 30 seconds and then imitate his manner of speaking in the next round.",
-                    "Do 10 push-ups right now!",
-                    "Speak in a British accent for the next 3 rounds.",
-                    "Let the group pick a song and you must dance to it.",
-                    "Call a friend and sing Happy Birthday to them.",
-                    
-                ]
-            )
-            
-            Spacer()
         }
-        .ignoresSafeArea()
+    }
+}
+
+private struct StatefulPreviewWrapper<Value, Content: View>: View {
+    @State var value: Value
+    let content: (Binding<Value>) -> Content
+
+    init(_ value: Value, @ViewBuilder content: @escaping (Binding<Value>) -> Content) {
+        _value = State(wrappedValue: value)
+        self.content = content
+    }
+
+    var body: some View {
+        content($value)
     }
 }

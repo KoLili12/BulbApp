@@ -6,22 +6,22 @@
 import Foundation
 
 protocol GameService {
-    func fetchPacks() async throws -> [QuestionPack]
-    func fetchPack(id: Int) async throws -> QuestionPack
+    func fetchPacks() async throws -> [Pack]
+    func fetchPack(id: UUID) async throws -> Pack
 }
 
 struct MockGameService: GameService {
     var artificialDelay: Duration = .milliseconds(300)
     var shouldFail: Bool = false
 
-    func fetchPacks() async throws -> [QuestionPack] {
+    func fetchPacks() async throws -> [Pack] {
         try await simulate()
-        return QuestionPack.mockList
+        return Pack.mockList
     }
 
-    func fetchPack(id: Int) async throws -> QuestionPack {
+    func fetchPack(id: UUID) async throws -> Pack {
         try await simulate()
-        guard let pack = QuestionPack.mockList.first(where: { $0.id == id }) else {
+        guard let pack = Pack.mockList.first(where: { $0.id == id }) else {
             throw ServiceError.notFound
         }
         return pack

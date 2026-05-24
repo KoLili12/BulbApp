@@ -10,7 +10,7 @@ import SwiftUI
 @main
 struct BulbAppApp: App {
     @State private var isLoggedIn: Bool = false
-    
+
     var body: some Scene {
         WindowGroup {
             Group {

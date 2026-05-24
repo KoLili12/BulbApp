@@ -6,22 +6,22 @@
 import Foundation
 
 protocol FeedService {
-    func fetchSingleCards() async throws -> [Card]
-    func fetchForYouCards() async throws -> [Card]
+    func fetchSinglePacks() async throws -> [Pack]
+    func fetchForYouPacks() async throws -> [Pack]
 }
 
 struct MockFeedService: FeedService {
     var artificialDelay: Duration = .milliseconds(300)
     var shouldFail: Bool = false
 
-    func fetchSingleCards() async throws -> [Card] {
+    func fetchSinglePacks() async throws -> [Pack] {
         try await simulate()
-        return Card.mockSingles
+        return Pack.mockSingles
     }
 
-    func fetchForYouCards() async throws -> [Card] {
+    func fetchForYouPacks() async throws -> [Pack] {
         try await simulate()
-        return Card.mockForYou
+        return Pack.mockForYou
     }
 
     private func simulate() async throws {
