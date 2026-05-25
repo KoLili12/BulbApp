@@ -9,19 +9,20 @@ import SwiftUI
 
 @main
 struct BulbAppApp: App {
-    @State private var isLoggedIn: Bool = false
+    @StateObject private var session = SessionStore()
 
     var body: some Scene {
         WindowGroup {
             Group {
-                if isLoggedIn {
+                if session.isAuthenticated {
                     MainView()
                 } else {
-                    LoginView(isLoggedIn: $isLoggedIn)
+                    LoginView()
                 }
             }
-            .animation(.default, value: isLoggedIn)
+            .animation(.default, value: session.isAuthenticated)
+            .environmentObject(session)
+            .environment(\.appEnvironment, .live(session: session))
         }
-        .environment(\.appEnvironment, .mock)
     }
 }

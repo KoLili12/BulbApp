@@ -3,7 +3,7 @@ import SwiftUI
 struct LoginView: View {
     @State private var viewModel = LoginViewModel()
     @StateObject private var touchViewModel = TouchGameViewModel()
-    @Binding var isLoggedIn: Bool
+    @State private var isAuthFlowPresented = false
 
     var body: some View {
         ZStack {
@@ -14,6 +14,9 @@ struct LoginView: View {
         }
         .task { await viewModel.startTypingLoop() }
         .task { await viewModel.startCursorBlink() }
+        .fullScreenCover(isPresented: $isAuthFlowPresented) {
+            AuthFlowView()
+        }
     }
 
     // MARK: - Layers
@@ -57,8 +60,7 @@ struct LoginView: View {
                 onApple: { /* TODO */ },
                 onGoogle: { /* TODO */ },
                 onEmail: {
-                    /* TODO */
-                    isLoggedIn = true
+                    isAuthFlowPresented = true
                 }
             )
         }
@@ -67,5 +69,6 @@ struct LoginView: View {
 }
 
 #Preview {
-    LoginView(isLoggedIn: .constant(true))
+    LoginView()
+        .environmentObject(SessionStore())
 }

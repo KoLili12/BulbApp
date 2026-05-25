@@ -10,6 +10,7 @@ import SwiftUI
 struct ProfileView: View {
     @StateObject private var viewModel: ProfileViewModel
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var session: SessionStore
 
     init(profileService: ProfileService) {
         _viewModel = StateObject(wrappedValue: ProfileViewModel(profileService: profileService))
@@ -43,7 +44,7 @@ struct ProfileView: View {
                 backgroundColor: Color(hex: viewModel.profile?.avatarColorHex ?? "CAA2FF")
             )
 
-            Text(viewModel.profile?.username ?? "")
+            Text(viewModel.profile?.displayUsername ?? "")
                 .font(Font.custom("SF Pro", size: 20).weight(.medium))
                 .foregroundColor(.black)
         }
@@ -62,7 +63,10 @@ struct ProfileView: View {
                     Task { await viewModel.resetPassword() }
                 },
                 onLogout: {
-                    Task { await viewModel.logout() }
+                    Task {
+                        await viewModel.logout()
+                        dismiss()
+                    }
                 }
             )
         }
@@ -127,4 +131,5 @@ struct ProfileView: View {
 
 #Preview {
     ProfileView(profileService: MockProfileService())
+        .environmentObject(SessionStore())
 }
