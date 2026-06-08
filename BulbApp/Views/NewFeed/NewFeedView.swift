@@ -50,24 +50,24 @@ struct NewFeedView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading) {
-                HStack {
-                    multiView
-                    singleView
-                }
-                .padding(16)
+//                HStack {
+//                    multiView
+//                    singleView
+//                }
+//                .padding(16)
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 16) {
-                        ForEach(viewModel.singlePacks) { pack in
-                            MultiSingleView(image: pack.coverURL ?? "", title: pack.title)
-                                .onTapGesture {
-                                    selectedPack = pack
-                                }
-                        }
-                    }
-                    .padding(.horizontal)
-                }
-
+//                ScrollView(.horizontal, showsIndicators: false) {
+//                    HStack(spacing: 16) {
+//                        ForEach(viewModel.singlePacks) { pack in
+//                            MultiSingleView(image: pack.coverURL ?? "", title: pack.title)
+//                                .onTapGesture {
+//                                    selectedPack = pack
+//                                }
+//                        }
+//                    }
+//                    .padding(.horizontal)
+//                }
+//
                 forYouView
                     .padding(16)
 

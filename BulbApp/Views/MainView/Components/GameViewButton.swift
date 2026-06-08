@@ -89,7 +89,7 @@ struct GameViewButton: View {
     }
 }
 
-private struct ComingSoonRibbon: View {
+struct ComingSoonRibbon: View {
     var body: some View {
         ZStack {
             LinearGradient(

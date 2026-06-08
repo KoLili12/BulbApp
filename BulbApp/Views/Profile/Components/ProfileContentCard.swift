@@ -28,6 +28,11 @@ struct ProfileContentCard: View {
                     .foregroundColor(.black)
                     .padding(.leading, 18)
                     .padding(.top, 18)
+                GeometryReader { proxy in
+                    ComingSoonRibbon()
+                        .position(x: proxy.size.width - 22, y: 22)
+                }
+                .allowsHitTesting(false)
             }
             .frame(width: 157, height: 157)
             .glossyBackground(color: Color(hex: "EFEFEF"), cornerRadius: 32)

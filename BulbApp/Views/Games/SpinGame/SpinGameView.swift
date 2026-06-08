@@ -35,7 +35,7 @@ struct SpinGameView: View {
             BottleSceneView(controller: bottleController)
                 .ignoresSafeArea()
                 .gesture(
-                    DragGesture(minimumDistance: 10)
+                    DragGesture(minimumDistance: 0.01)
                         .onEnded { value in
                             guard !isSpinning else { return }
                             spinBottle(translation: value.translation)
@@ -72,7 +72,7 @@ struct SpinGameView: View {
         let extraAngle = Float.random(in: 0..<(2 * .pi))
         let baseSpin = fullSpins * 2 * .pi + extraAngle
         let velocityBoost = min(Float(magnitude) / 100, 4) * .pi
-        let totalDelta = (baseSpin + velocityBoost) * direction
+        let totalDelta = (baseSpin + velocityBoost) * direction * 10
         let duration: TimeInterval = 1.8
 
         isSpinning = true

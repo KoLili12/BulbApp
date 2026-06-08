@@ -32,7 +32,7 @@ private struct APIErrorResponse: Decodable {
 }
 
 struct APIClient {
-    static let baseURL = URL(string: "http://localhost:8080/api/v1")!
+    static let baseURL = URL(string: "http://192.168.50.166:80/api/v1")!
 
     let session: URLSession
     weak var sessionStore: SessionStore?

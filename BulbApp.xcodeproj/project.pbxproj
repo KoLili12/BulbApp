@@ -8,11 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		4E84F56E2EB01E6600623D67 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 4E84F56D2EB01E5A00623D67 /* README.md */; };
+		5F92743A2FC58FF1005137C4 /* API_DOCUMENTATION.md in Resources */ = {isa = PBXBuildFile; fileRef = 5F9274392FC58FF1005137C4 /* API_DOCUMENTATION.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		4E84F55F2EB01D8400623D67 /* BulbApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BulbApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4E84F56D2EB01E5A00623D67 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		5F9274392FC58FF1005137C4 /* API_DOCUMENTATION.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = API_DOCUMENTATION.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -37,6 +39,7 @@
 		4E84F5562EB01D8400623D67 = {
 			isa = PBXGroup;
 			children = (
+				5F9274392FC58FF1005137C4 /* API_DOCUMENTATION.md */,
 				4E84F56D2EB01E5A00623D67 /* README.md */,
 				4E84F5612EB01D8400623D67 /* BulbApp */,
 				4E84F5602EB01D8400623D67 /* Products */,
@@ -115,6 +118,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5F92743A2FC58FF1005137C4 /* API_DOCUMENTATION.md in Resources */,
 				4E84F56E2EB01E6600623D67 /* README.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -261,7 +265,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "BulbApp/Preview\\ Assets BulbApp/Preview\\ Assets/SampleData.geojson";
-				DEVELOPMENT_TEAM = 89FWV7FJ8V;
+				DEVELOPMENT_TEAM = 6N8MKC26PJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -274,7 +278,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = ru.nickzhirnoff.BulbApp;
+				PRODUCT_BUNDLE_IDENTIFIER = ru.nickzhirnoff2.BulbApp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -294,7 +298,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "BulbApp/Preview\\ Assets BulbApp/Preview\\ Assets/SampleData.geojson";
-				DEVELOPMENT_TEAM = 89FWV7FJ8V;
+				DEVELOPMENT_TEAM = 6N8MKC26PJ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -307,7 +311,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = ru.nickzhirnoff.BulbApp;
+				PRODUCT_BUNDLE_IDENTIFIER = ru.nickzhirnoff2.BulbApp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
