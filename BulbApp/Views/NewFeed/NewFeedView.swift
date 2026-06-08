@@ -39,7 +39,7 @@ struct NewFeedView: View {
     }
 
     var forYouView: some View {
-        Text("For you")
+        Text("Feed")
             .font(
                 Font.custom("SF Pro", size: 26)
                     .weight(.bold)
@@ -71,17 +71,33 @@ struct NewFeedView: View {
                 forYouView
                     .padding(16)
 
-                LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(viewModel.forYouPacks) { pack in
-                        ForYouCellView(
-                            imageName: pack.coverURL ?? "",
-                            title: pack.title,
-                            author: pack.author?.username ?? "",
-                            countCards: pack.cards.count,
-                            countPlays: pack.playsCount
-                        )
-                        .onTapGesture {
-                            selectedPack = pack
+                if viewModel.isLoading && viewModel.forYouPacks.isEmpty {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                } else if let errorMessage = viewModel.errorMessage, viewModel.forYouPacks.isEmpty {
+                    Text(errorMessage)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 16)
+                } else if viewModel.forYouPacks.isEmpty {
+                    Text("No packs yet")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(.black.opacity(0.55))
+                        .padding(.horizontal, 16)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(viewModel.forYouPacks) { pack in
+                            ForYouCellView(
+                                imageName: pack.coverURL ?? "",
+                                title: pack.title,
+                                author: pack.author?.username ?? "You",
+                                countCards: pack.cards.count,
+                                countPlays: pack.playsCount
+                            )
+                            .onTapGesture {
+                                selectedPack = pack
+                            }
                         }
                     }
                 }

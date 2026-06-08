@@ -9,7 +9,7 @@ import SwiftUI
 
 struct HomeHeaderView: View {
     let title: String
-    let avatarImage: ImageResource
+    let avatarText: String
     var onAvatarTap: () -> Void
 
     var body: some View {
@@ -20,11 +20,11 @@ struct HomeHeaderView: View {
             Spacer()
 
             Button(action: onAvatarTap) {
-                Image(avatarImage)
-                    .resizable()
-                    .scaledToFill()
+                Text(avatarText)
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .clipShape(Circle())
+                    .glossyBackground(color: Color(hex: "CAA2FF"), cornerRadius: 22)
                     .overlay(Circle().stroke(.ultraThinMaterial, lineWidth: 1))
             }
         }

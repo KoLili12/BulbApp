@@ -18,11 +18,7 @@ struct ForYouCellView: View {
             .foregroundColor(.clear)
             .frame(width: 174, height: 260)
             .background(
-                Image(imageName)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: 174, height: 260)
-                    .clipped()
+                coverImage
             )
             .overlay {
                 VStack {
@@ -31,6 +27,41 @@ struct ForYouCellView: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 28))
+    }
+
+    @ViewBuilder
+    private var coverImage: some View {
+        if let url = URL(string: imageName), url.scheme?.hasPrefix("http") == true {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                default:
+                    placeholderCover
+                }
+            }
+            .frame(width: 174, height: 260)
+            .clipped()
+        } else if !imageName.isEmpty {
+            Image(imageName)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: 174, height: 260)
+                .clipped()
+        } else {
+            placeholderCover
+        }
+    }
+
+    private var placeholderCover: some View {
+        LinearGradient(
+            colors: [Color(red: 0.95, green: 0.86, blue: 1), Color(red: 0.55, green: 0.35, blue: 0.78)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        .frame(width: 174, height: 260)
     }
 
     private var blurView: some View {
@@ -80,7 +111,6 @@ struct ForYouCellView: View {
                 titleView
                 authorView
                 HStack {
-                    infoForCardView(image: "eye.fill", text: countPlays.compactCountString)
                     infoForCardView(image: "rectangle.fill.on.rectangle.fill", text: countCards.compactCountString)
                 }
             }

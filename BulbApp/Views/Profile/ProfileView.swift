@@ -8,9 +8,11 @@
 import SwiftUI
 
 struct ProfileView: View {
+    @Environment(\.appEnvironment) private var env
     @StateObject private var viewModel: ProfileViewModel
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var session: SessionStore
+    @State private var isMyPacksPresented = false
 
     init(profileService: ProfileService) {
         _viewModel = StateObject(wrappedValue: ProfileViewModel(profileService: profileService))
@@ -40,7 +42,7 @@ struct ProfileView: View {
     var avatarSection: some View {
         VStack(spacing: 18) {
             ProfileAvatarView(
-                emoji: viewModel.profile?.avatarEmoji ?? "🦄",
+                text: viewModel.profile?.avatarInitial ?? "?",
                 backgroundColor: Color(hex: viewModel.profile?.avatarColorHex ?? "CAA2FF")
             )
 
@@ -59,9 +61,6 @@ struct ProfileView: View {
 
             ProfileAccountCard(
                 email: viewModel.profile?.email ?? "",
-                onResetPassword: {
-                    Task { await viewModel.resetPassword() }
-                },
                 onLogout: {
                     Task {
                         await viewModel.logout()
@@ -95,7 +94,8 @@ struct ProfileView: View {
                     imageName: "cards",
                     imageSize: .init(width: 160, height: 160),
                     imageOffset: .init(width: 15, height: 30),
-                    action: { /* TODO: open packs */ }
+                    showsComingSoon: false,
+                    action: { isMyPacksPresented = true }
                 )
             }
         }
@@ -125,6 +125,9 @@ struct ProfileView: View {
         }
         .task {
             await viewModel.load()
+        }
+        .fullScreenCover(isPresented: $isMyPacksPresented) {
+            MyGamesView(gameService: env.gameService)
         }
     }
 }

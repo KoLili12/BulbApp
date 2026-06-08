@@ -32,7 +32,7 @@ private struct APIErrorResponse: Decodable {
 }
 
 struct APIClient {
-    static let baseURL = URL(string: "http://192.168.50.166:80/api/v1")!
+    static let baseURL = URL(string: "http://localhost:8080/api/v1")!
 
     let session: URLSession
     weak var sessionStore: SessionStore?
@@ -55,7 +55,7 @@ struct APIClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
-        if authorized, let token = await sessionStore?.accessToken {
+        if authorized, let token = sessionStore?.accessToken {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
@@ -69,6 +69,46 @@ struct APIClient {
             }
         }
 
+        return try await send(request, authorized: authorized, as: Response.self)
+    }
+
+    func uploadMultipart<Response: Decodable>(
+        method: String = "POST",
+        path: String,
+        fieldName: String = "file",
+        fileName: String,
+        mimeType: String,
+        data: Data,
+        authorized: Bool = false,
+        as: Response.Type = Response.self
+    ) async throws -> Response {
+        let url = Self.baseURL.appendingPathComponent(path)
+        let boundary = "Boundary-\(UUID().uuidString)"
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        if authorized, let token = sessionStore?.accessToken {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
+        var body = Data()
+        body.append("--\(boundary)\r\n")
+        body.append("Content-Disposition: form-data; name=\"\(fieldName)\"; filename=\"\(fileName)\"\r\n")
+        body.append("Content-Type: \(mimeType)\r\n\r\n")
+        body.append(data)
+        body.append("\r\n--\(boundary)--\r\n")
+        request.httpBody = body
+
+        return try await send(request, authorized: authorized, as: Response.self)
+    }
+
+    private func send<Response: Decodable>(
+        _ request: URLRequest,
+        authorized: Bool,
+        as: Response.Type
+    ) async throws -> Response {
         let (data, response): (Data, URLResponse)
         do {
             (data, response) = try await session.data(for: request)
@@ -84,6 +124,9 @@ struct APIClient {
             let message = (try? JSONDecoder().decode(APIErrorResponse.self, from: data))
                 .flatMap { $0.error?.message ?? $0.message }
             if http.statusCode == 401 && authorized {
+                Task { @MainActor in
+                    sessionStore?.clear()
+                }
                 throw APIError.unauthorized
             }
             throw APIError.http(status: http.statusCode, message: message ?? defaultMessage(for: http.statusCode))
@@ -91,11 +134,34 @@ struct APIClient {
 
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        decoder.dateDecodingStrategy = .iso8601
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let value = try container.decode(String.self)
+            if let date = Self.fractionalISO8601.date(from: value) ?? Self.iso8601.date(from: value) {
+                return date
+            }
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid date: \(value)")
+        }
         do {
             return try decoder.decode(Response.self, from: data)
         } catch {
             throw APIError.decoding(error)
+        }
+    }
+
+    private static let fractionalISO8601: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    private static let iso8601 = ISO8601DateFormatter()
+}
+
+private extension Data {
+    mutating func append(_ string: String) {
+        if let data = string.data(using: .utf8) {
+            append(data)
         }
     }
 }

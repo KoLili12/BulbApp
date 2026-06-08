@@ -10,12 +10,14 @@ struct AppEnvironment {
     var gameService: GameService
     var profileService: ProfileService
     var authService: AuthService
+    var truthOrDareCreationService: TruthOrDareCreationService
 
     static let mock = AppEnvironment(
         feedService: MockFeedService(),
         gameService: MockGameService(),
         profileService: MockProfileService(),
-        authService: LiveAuthService(api: APIClient())
+        authService: LiveAuthService(api: APIClient()),
+        truthOrDareCreationService: MockTruthOrDareCreationService()
     )
 
     @MainActor
@@ -23,10 +25,11 @@ struct AppEnvironment {
         let api = APIClient(sessionStore: session)
         let auth = LiveAuthService(api: api)
         return AppEnvironment(
-            feedService: MockFeedService(),
-            gameService: MockGameService(),
+            feedService: LiveFeedService(api: api),
+            gameService: LiveGameService(api: api),
             profileService: LiveProfileService(api: api, session: session, auth: auth),
-            authService: auth
+            authService: auth,
+            truthOrDareCreationService: LiveTruthOrDareCreationService(api: api)
         )
     }
 }

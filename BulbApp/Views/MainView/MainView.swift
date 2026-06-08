@@ -11,7 +11,11 @@ struct MainView: View {
     @Environment(\.appEnvironment) private var env
 
     @State private var isProfilePresented = false
+    @State private var isSearchPresented = false
+    @State private var isTruthOrDarePacksPresented = false
+    @State private var isCreateTruthOrDarePresented = false
     @State private var comingSoonActivity: String?
+    @State private var profile: UserProfile?
 
     let columns = [
         GridItem(.flexible(), spacing: 12),
@@ -26,7 +30,7 @@ struct MainView: View {
         ZStack(alignment: .bottom) {
             ScrollView {
                 VStack {
-                    HomeHeaderView(title: "Bulb", avatarImage: ._1, onAvatarTap: {
+                    HomeHeaderView(title: "Bulb", avatarText: profile?.avatarInitial ?? "?", onAvatarTap: {
                         isProfilePresented = true
                     })
                         .padding()
@@ -35,7 +39,7 @@ struct MainView: View {
                             title: "Truth or Dare",
                             image: .lips,
                             action: {
-                                // TODO: add action
+                                isTruthOrDarePacksPresented = true
                             },
                             imageOffset: .init(width: 45, height: 55),
                             imageRotation: -10.32,
@@ -77,10 +81,25 @@ struct MainView: View {
                 }
             }
 
-            FloatingButtonsBar()
+            FloatingButtonsBar(
+                onSearch: { isSearchPresented = true },
+                onTruthOrDare: { isCreateTruthOrDarePresented = true },
+                onTests: { showComingSoon("Tests") },
+                onQuizzes: { showComingSoon("Quizzes") },
+                onFriendshipBook: { showComingSoon("Friendship book") }
+            )
         }
         .fullScreenCover(isPresented: $isProfilePresented) {
             ProfileView(profileService: env.profileService)
+        }
+        .fullScreenCover(isPresented: $isSearchPresented) {
+            SearchView()
+        }
+        .fullScreenCover(isPresented: $isTruthOrDarePacksPresented) {
+            TruthOrDarePacksView(feedService: env.feedService)
+        }
+        .fullScreenCover(isPresented: $isCreateTruthOrDarePresented) {
+            CreateTruthOrDareView(service: env.truthOrDareCreationService)
         }
         .alert(
             "Coming soon",
@@ -94,6 +113,13 @@ struct MainView: View {
         } message: { activity in
             Text("\(activity) will be available in upcoming updates. Stay tuned!")
         }
+        .task {
+            await loadProfile()
+        }
+    }
+
+    private func loadProfile() async {
+        profile = try? await env.profileService.fetchCurrentProfile()
     }
 }
 

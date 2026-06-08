@@ -17,6 +17,10 @@ struct UserProfile: Codable, Hashable, Identifiable {
         username.hasPrefix("@") ? username : "@\(username)"
     }
 
-    var avatarEmoji: String { "🦄" }
+    var avatarInitial: String {
+        let handle = username.trimmingCharacters(in: CharacterSet(charactersIn: "@"))
+        return handle.first.map { String($0).uppercased() } ?? "?"
+    }
+
     var avatarColorHex: String { "CAA2FF" }
 }

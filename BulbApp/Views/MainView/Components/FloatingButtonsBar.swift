@@ -8,19 +8,25 @@
 import SwiftUI
 
 struct FloatingButtonsBar: View {
+    var onSearch: () -> Void = { }
+    var onTruthOrDare: () -> Void = { }
+    var onTests: () -> Void = { }
+    var onQuizzes: () -> Void = { }
+    var onFriendshipBook: () -> Void = { }
+
     var body: some View {
         HStack {
             FloatingCircleButton(systemImage: "magnifyingglass") {
-                // открыть поиск
+                onSearch()
             }
 
             Spacer()
 
             CreateMenuButton(
-                onTruthOrDare: { },
-                onTests: { },
-                onQuizzes: { },
-                onFriendshipBook: { }
+                onTruthOrDare: onTruthOrDare,
+                onTests: onTests,
+                onQuizzes: onQuizzes,
+                onFriendshipBook: onFriendshipBook
             )
         }
         .padding(.horizontal, 20)

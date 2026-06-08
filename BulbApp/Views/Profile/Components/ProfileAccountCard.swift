@@ -7,7 +7,6 @@ import SwiftUI
 
 struct ProfileAccountCard: View {
     let email: String
-    let onResetPassword: () -> Void
     let onLogout: () -> Void
 
     var body: some View {
@@ -26,24 +25,6 @@ struct ProfileAccountCard: View {
             }
             .padding(.horizontal, 20)
             .frame(height: 55)
-
-            Divider()
-                .background(Color(red: 172/255, green: 172/255, blue: 172/255).opacity(0.5))
-
-            Button(action: onResetPassword) {
-                HStack(spacing: 8) {
-                    Image(systemName: "key")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.black)
-                    Text("Reset password")
-                        .font(Font.custom("SF Pro", size: 15).weight(.medium))
-                        .foregroundColor(.black)
-                    Spacer()
-                }
-                .padding(.horizontal, 20)
-                .frame(height: 55)
-                .contentShape(Rectangle())
-            }
 
             Divider()
                 .background(Color(red: 172/255, green: 172/255, blue: 172/255).opacity(0.5))
@@ -70,7 +51,6 @@ struct ProfileAccountCard: View {
 #Preview {
     ProfileAccountCard(
         email: "vladimireally@gmail.com",
-        onResetPassword: {},
         onLogout: {}
     )
     .padding()

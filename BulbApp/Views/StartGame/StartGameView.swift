@@ -163,7 +163,7 @@ struct StartGameView: View {
 
                 HStack {
                     infoCardStartGame(icon: "rectangle.fill.on.rectangle.fill", text: "\((viewModel.pack?.cards.count ?? 0).compactCountString) cards")
-                    infoCardStartGame(icon: "gamecontroller.fill", text: "\((viewModel.pack?.playsCount ?? 0).compactCountString) playes")
+                    Spacer()
                 }
                 .padding(.trailing, 130)
                 .padding(.bottom, 26)

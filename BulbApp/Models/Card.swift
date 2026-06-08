@@ -41,4 +41,15 @@ struct Card: Codable, Hashable, Identifiable {
         self.mediaType = mediaType
         self.sortOrder = sortOrder
     }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: FlexibleCodingKey.self)
+        id = try container.decodeFlexible(UUID.self, keys: "id", "ID")
+        packID = try container.decodeFlexible(UUID.self, keys: "pack_id", "packID", "PackID")
+        type = try container.decodeFlexible(CardType.self, keys: "type", "Type")
+        text = try container.decodeFlexible(String.self, keys: "text", "Text")
+        mediaURL = try container.decodeFlexibleIfPresent(String.self, keys: "media_url", "mediaURL", "MediaURL")
+        mediaType = try container.decodeFlexibleIfPresent(MediaType.self, keys: "media_type", "mediaType", "MediaType")
+        sortOrder = try container.decodeFlexibleIfPresent(Int.self, keys: "sort_order", "sortOrder", "SortOrder") ?? 0
+    }
 }

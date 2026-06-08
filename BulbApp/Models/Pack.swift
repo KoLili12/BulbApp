@@ -71,20 +71,20 @@ struct Pack: Codable, Hashable, Identifiable {
     }
 
     init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        id = try container.decode(UUID.self, forKey: .id)
-        authorID = try container.decodeIfPresent(UUID.self, forKey: .authorID)
-        title = try container.decode(String.self, forKey: .title)
-        coverURL = try container.decodeIfPresent(String.self, forKey: .coverURL)
-        locale = try container.decodeIfPresent(String.self, forKey: .locale) ?? "en"
-        isOfficial = try container.decodeIfPresent(Bool.self, forKey: .isOfficial) ?? false
-        isVisible = try container.decodeIfPresent(Bool.self, forKey: .isVisible) ?? true
-        status = try container.decodeIfPresent(PackStatus.self, forKey: .status) ?? .draft
-        playsCount = try container.decodeIfPresent(Int.self, forKey: .playsCount) ?? 0
-        savesCount = try container.decodeIfPresent(Int.self, forKey: .savesCount) ?? 0
-        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
-        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? Date()
-        author = try container.decodeIfPresent(User.self, forKey: .author)
-        cards = try container.decodeIfPresent([Card].self, forKey: .cards) ?? []
+        let container = try decoder.container(keyedBy: FlexibleCodingKey.self)
+        id = try container.decodeFlexible(UUID.self, keys: "id", "ID")
+        authorID = try container.decodeFlexibleIfPresent(UUID.self, keys: "author_id", "authorID", "AuthorID")
+        title = try container.decodeFlexible(String.self, keys: "title", "Title")
+        coverURL = try container.decodeFlexibleIfPresent(String.self, keys: "cover_url", "coverURL", "CoverURL")
+        locale = try container.decodeFlexibleIfPresent(String.self, keys: "locale", "Locale") ?? "en"
+        isOfficial = try container.decodeFlexibleIfPresent(Bool.self, keys: "is_official", "isOfficial", "IsOfficial") ?? false
+        isVisible = try container.decodeFlexibleIfPresent(Bool.self, keys: "is_visible", "isVisible", "IsVisible") ?? true
+        status = try container.decodeFlexibleIfPresent(PackStatus.self, keys: "status", "Status") ?? .draft
+        playsCount = try container.decodeFlexibleIfPresent(Int.self, keys: "plays_count", "playsCount", "PlaysCount") ?? 0
+        savesCount = try container.decodeFlexibleIfPresent(Int.self, keys: "saves_count", "savesCount", "SavesCount") ?? 0
+        createdAt = try container.decodeFlexibleIfPresent(Date.self, keys: "created_at", "createdAt", "CreatedAt") ?? Date()
+        updatedAt = try container.decodeFlexibleIfPresent(Date.self, keys: "updated_at", "updatedAt", "UpdatedAt") ?? Date()
+        author = try container.decodeFlexibleIfPresent(User.self, keys: "author", "Author")
+        cards = try container.decodeFlexibleIfPresent([Card].self, keys: "cards", "Cards") ?? []
     }
 }

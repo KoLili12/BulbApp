@@ -25,10 +25,14 @@ struct AuthButtonsView: View {
             .signInWithAppleButtonStyle(.whiteOutline)
             .frame(height: LoginConstants.Layout.buttonHeight)
             .clipShape(RoundedRectangle(cornerRadius: LoginConstants.Layout.cornerRadius))
+            .disabled(true)
+            .opacity(0.35)
 
             AuthButton(title: "Continue with Google", icon: "google.logo") {
                 onGoogle()
             }
+            .disabled(true)
+            .opacity(0.35)
 
             AuthButton(title: "Continue with Email", style: .accent) {
                 onEmail()
@@ -39,4 +43,3 @@ struct AuthButtonsView: View {
         .clipShape(RoundedRectangle(cornerRadius: 36))
     }
 }
-
