@@ -5,51 +5,51 @@
 
 import Foundation
 
-struct Card: Codable, Hashable, Identifiable {
+/// Карточка truth or dare (`CardResponse` / `FeedCard` в API).
+/// В ленте игры даты не приходят, в списке своих карточек — приходят.
+struct Card: Decodable, Hashable, Identifiable {
     let id: UUID
-    let packID: UUID
     let type: CardType
+    let intensity: CardIntensity
     let text: String
-    let mediaURL: String?
-    let mediaType: MediaType?
-    let sortOrder: Int
+    /// Подписанная ссылка на картинку в MinIO, живёт ограниченное время.
+    let mediaURL: URL?
+    let createdAt: Date?
 
-    enum CodingKeys: String, CodingKey {
-        case id
-        case packID = "pack_id"
-        case type
-        case text
-        case mediaURL = "media_url"
-        case mediaType = "media_type"
-        case sortOrder = "sort_order"
+    /// Карточка ещё на модерации: в игре её видит только автор.
+    var isPendingModeration: Bool { intensity == .pending }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, type, intensity, text
+        // У декодера `convertFromSnakeCase`: `media_url` → `mediaUrl`.
+        case mediaURL = "mediaUrl"
+        case createdAt
     }
 
     init(
-        id: UUID,
-        packID: UUID,
+        id: UUID = UUID(),
         type: CardType,
+        intensity: CardIntensity = .safe,
         text: String,
-        mediaURL: String? = nil,
-        mediaType: MediaType? = nil,
-        sortOrder: Int = 0
+        mediaURL: URL? = nil,
+        createdAt: Date? = nil
     ) {
         self.id = id
-        self.packID = packID
         self.type = type
+        self.intensity = intensity
         self.text = text
         self.mediaURL = mediaURL
-        self.mediaType = mediaType
-        self.sortOrder = sortOrder
+        self.createdAt = createdAt
     }
 
     init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: FlexibleCodingKey.self)
-        id = try container.decodeFlexible(UUID.self, keys: "id", "ID")
-        packID = try container.decodeFlexible(UUID.self, keys: "pack_id", "packID", "PackID")
-        type = try container.decodeFlexible(CardType.self, keys: "type", "Type")
-        text = try container.decodeFlexible(String.self, keys: "text", "Text")
-        mediaURL = try container.decodeFlexibleIfPresent(String.self, keys: "media_url", "mediaURL", "MediaURL")
-        mediaType = try container.decodeFlexibleIfPresent(MediaType.self, keys: "media_type", "mediaType", "MediaType")
-        sortOrder = try container.decodeFlexibleIfPresent(Int.self, keys: "sort_order", "sortOrder", "SortOrder") ?? 0
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        type = try container.decode(CardType.self, forKey: .type)
+        // Незнакомое значение считаем «на модерации», чтобы не уронить весь список.
+        intensity = (try? container.decode(CardIntensity.self, forKey: .intensity)) ?? .pending
+        text = try container.decode(String.self, forKey: .text)
+        mediaURL = try container.decodeIfPresent(URL.self, forKey: .mediaURL)
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
     }
 }

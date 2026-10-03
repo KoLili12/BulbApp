@@ -8,7 +8,6 @@ import Foundation
 protocol ProfileService {
     func fetchCurrentProfile() async throws -> UserProfile
     func logout() async throws
-    func resetPassword() async throws
 }
 
 struct LiveProfileService: ProfileService {
@@ -17,23 +16,15 @@ struct LiveProfileService: ProfileService {
     let auth: AuthService
 
     func fetchCurrentProfile() async throws -> UserProfile {
-        try await api.request(
-            method: "GET",
-            path: "users/me",
-            authorized: true
-        )
+        try await api.request(method: "GET", path: "auth/me", authorized: true)
     }
 
+    /// Отзывает refresh-токен на бэкенде и в любом случае чистит локальную сессию.
     func logout() async throws {
-        defer {
-            Task { @MainActor in session.clear() }
-        }
-        guard let refresh = await session.refreshToken else { return }
-        try? await auth.logout(refreshToken: refresh)
-    }
-
-    func resetPassword() async throws {
-        // Not implemented on backend yet
+        let refreshToken = session.refreshToken
+        defer { session.clear() }
+        guard let refreshToken else { return }
+        try? await auth.logout(refreshToken: refreshToken)
     }
 }
 
@@ -47,10 +38,6 @@ struct MockProfileService: ProfileService {
     }
 
     func logout() async throws {
-        try await simulate()
-    }
-
-    func resetPassword() async throws {
         try await simulate()
     }
 

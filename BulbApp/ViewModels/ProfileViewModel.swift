@@ -29,14 +29,6 @@ final class ProfileViewModel: ObservableObject {
         }
     }
 
-    func resetPassword() async {
-        do {
-            try await profileService.resetPassword()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
     func logout() async {
         do {
             try await profileService.logout()

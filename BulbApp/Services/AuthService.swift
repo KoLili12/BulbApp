@@ -10,66 +10,69 @@ struct AuthTokens {
     let refreshToken: String
 }
 
+/// Сервис `auth` (`/api/v1/auth`): регистрация в три шага, вход, ротация токенов.
 protocol AuthService {
-    func sendCode(email: String) async throws -> String?
-    func verifyCode(email: String, code: String) async throws -> String
-    func completeSignup(setupToken: String, username: String, password: String) async throws -> AuthTokens
+    /// Шаг 1 регистрации: на e-mail уходит 6-значный код. Повторный вызов — переотправка.
+    func startRegistration(email: String) async throws
+    /// Шаг 2: код меняется на одноразовый `setup_token`.
+    func confirmRegistration(email: String, code: String) async throws -> String
+    /// Шаг 3: создаёт аккаунт и сразу возвращает токены.
+    func completeRegistration(setupToken: String, username: String, password: String) async throws -> AuthTokens
     func login(email: String, password: String) async throws -> AuthTokens
+    func refresh(refreshToken: String) async throws -> AuthTokens
     func logout(refreshToken: String) async throws
+}
+
+/// Ограничения полей, которые проверяет бэкенд (`binding` в dto.go).
+enum AuthLimits {
+    static let usernameLength = 3...32
+    static let passwordLength = 8...72
 }
 
 struct LiveAuthService: AuthService {
     let api: APIClient
 
-    private struct SendCodeRequest: Encodable { let email: String }
-    private struct SendCodeResponse: Decodable {
-        let message: String
-        let code: String?
-    }
-
-    private struct VerifyCodeRequest: Encodable { let email: String; let code: String }
-    private struct VerifyCodeResponse: Decodable { let setupToken: String }
-
-    private struct CompleteSignupRequest: Encodable {
+    private struct EmailRequest: Encodable { let email: String }
+    private struct ConfirmRequest: Encodable { let email: String; let code: String }
+    private struct SetupTokenResponse: Decodable { let setupToken: String }
+    private struct CompleteRequest: Encodable {
         let setupToken: String
         let username: String
         let password: String
     }
+    private struct LoginRequest: Encodable { let email: String; let password: String }
+    private struct RefreshRequest: Encodable { let refreshToken: String }
     private struct TokenResponse: Decodable {
         let accessToken: String
         let refreshToken: String
+
+        var tokens: AuthTokens { AuthTokens(accessToken: accessToken, refreshToken: refreshToken) }
     }
 
-    private struct LoginRequest: Encodable { let email: String; let password: String }
-
-    private struct LogoutRequest: Encodable { let refreshToken: String }
-    private struct LogoutResponse: Decodable { let message: String }
-
-    func sendCode(email: String) async throws -> String? {
-        let response: SendCodeResponse = try await api.request(
+    func startRegistration(email: String) async throws {
+        let _: EmptyResponse = try await api.request(
             method: "POST",
-            path: "auth/send-code",
-            body: SendCodeRequest(email: email)
+            path: "auth/register",
+            body: EmailRequest(email: email)
         )
-        return response.code
     }
 
-    func verifyCode(email: String, code: String) async throws -> String {
-        let response: VerifyCodeResponse = try await api.request(
+    func confirmRegistration(email: String, code: String) async throws -> String {
+        let response: SetupTokenResponse = try await api.request(
             method: "POST",
-            path: "auth/verify-code",
-            body: VerifyCodeRequest(email: email, code: code)
+            path: "auth/register/confirm",
+            body: ConfirmRequest(email: email, code: code)
         )
         return response.setupToken
     }
 
-    func completeSignup(setupToken: String, username: String, password: String) async throws -> AuthTokens {
+    func completeRegistration(setupToken: String, username: String, password: String) async throws -> AuthTokens {
         let response: TokenResponse = try await api.request(
             method: "POST",
-            path: "auth/complete-signup",
-            body: CompleteSignupRequest(setupToken: setupToken, username: username, password: password)
+            path: "auth/register/complete",
+            body: CompleteRequest(setupToken: setupToken, username: username, password: password)
         )
-        return AuthTokens(accessToken: response.accessToken, refreshToken: response.refreshToken)
+        return response.tokens
     }
 
     func login(email: String, password: String) async throws -> AuthTokens {
@@ -78,14 +81,23 @@ struct LiveAuthService: AuthService {
             path: "auth/login",
             body: LoginRequest(email: email, password: password)
         )
-        return AuthTokens(accessToken: response.accessToken, refreshToken: response.refreshToken)
+        return response.tokens
+    }
+
+    func refresh(refreshToken: String) async throws -> AuthTokens {
+        let response: TokenResponse = try await api.request(
+            method: "POST",
+            path: "auth/refresh",
+            body: RefreshRequest(refreshToken: refreshToken)
+        )
+        return response.tokens
     }
 
     func logout(refreshToken: String) async throws {
-        let _: LogoutResponse = try await api.request(
+        let _: EmptyResponse = try await api.request(
             method: "POST",
             path: "auth/logout",
-            body: LogoutRequest(refreshToken: refreshToken)
+            body: RefreshRequest(refreshToken: refreshToken)
         )
     }
 }

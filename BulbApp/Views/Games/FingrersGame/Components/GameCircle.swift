@@ -12,4 +12,7 @@ struct GameCircle: Identifiable {
     let touchId: ObjectIdentifier
     var position: CGPoint
     var isPressed: Bool = false
+    /// Моменты появления и победы — по ним Touch-игра анимирует размер круга.
+    let createdAt = Date()
+    var wonAt: Date?
 }

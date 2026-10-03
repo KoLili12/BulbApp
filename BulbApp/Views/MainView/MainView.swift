@@ -11,15 +11,22 @@ struct MainView: View {
     @Environment(\.appEnvironment) private var env
 
     @State private var isProfilePresented = false
-    @State private var isSearchPresented = false
-    @State private var isTruthOrDarePacksPresented = false
-    @State private var isCreateTruthOrDarePresented = false
+    @State private var isTruthOrDarePresented = false
     @State private var comingSoonActivity: String?
-    @State private var profile: UserProfile?
 
-    let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
+    /// Размеры из макета (iPhone 15 Pro, 393 × 852).
+    private enum Layout {
+        static let heroHeight: CGFloat = 485
+        static let sheetCornerRadius: CGFloat = 52
+        static let gridSpacing: CGFloat = 13
+        static let horizontalPadding: CGFloat = 20
+        static let profileButtonTop: CGFloat = 47
+        static let profileButtonTrailing: CGFloat = 17
+    }
+
+    private let columns = [
+        GridItem(.flexible(), spacing: Layout.gridSpacing),
+        GridItem(.flexible(), spacing: Layout.gridSpacing)
     ]
 
     private func showComingSoon(_ activity: String) {
@@ -27,79 +34,33 @@ struct MainView: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .topTrailing) {
             ScrollView {
-                VStack {
-                    HomeHeaderView(title: "Bulb", avatarText: profile?.avatarInitial ?? "?", onAvatarTap: {
-                        isProfilePresented = true
-                    })
-                        .padding()
-                    LazyVGrid(columns: columns, spacing: 14) {
-                        GameViewButton(
-                            title: "Truth or Dare",
-                            image: .lips,
-                            action: {
-                                isTruthOrDarePacksPresented = true
-                            },
-                            imageOffset: .init(width: 45, height: 55),
-                            imageRotation: -10.32,
-                            imageSize: .init(width: 158, height: 107)
-                        )
-                        GameViewButton(
-                            title: "Quizzes",
-                            image: .thunder,
-                            action: { showComingSoon("Quizzes") },
-                            imageOffset: .init(width: 30, height: 15),
-                            imageRotation: 17.59,
-                            imageSize: .init(width: 180, height: 180),
-                            isComingSoon: true
-                        )
+                VStack(spacing: 0) {
+                    MainHeroCarousel(
+                        slides: MainHeroSlide.all,
+                        bottomOverlap: Layout.sheetCornerRadius
+                    )
+                    .frame(height: Layout.heroHeight + Layout.sheetCornerRadius)
 
-                        GameViewButton(
-                            title: "Tests",
-                            image: .mirror,
-                            action: { showComingSoon("Tests") },
-                            imageOffset: .init(width: 15, height: 30),
-                            imageRotation: 4.3,
-                            imageSize: .init(width: 170, height: 170),
-                            isComingSoon: true
-                        )
-
-                        GameViewButton(
-                            title: "Friendship book",
-                            image: .rings,
-                            action: { showComingSoon("Friendship book") },
-                            imageOffset: .init(width: 50, height: 35),
-                            imageRotation: -10.32,
-                            imageSize: .init(width: 143, height: 143),
-                            isComingSoon: true
-                        )
-                    }
-                    .padding(.horizontal, 20)
-                    Spacer()
-                    NewFeedView(feedService: env.feedService)
+                    categoriesSheet
+                        .padding(.top, -Layout.sheetCornerRadius)
                 }
             }
+            .scrollIndicators(.hidden)
+            .ignoresSafeArea(edges: .top)
 
-            FloatingButtonsBar(
-                onSearch: { isSearchPresented = true },
-                onTruthOrDare: { isCreateTruthOrDarePresented = true },
-                onTests: { showComingSoon("Tests") },
-                onQuizzes: { showComingSoon("Quizzes") },
-                onFriendshipBook: { showComingSoon("Friendship book") }
-            )
+            ProfileAlienButton { isProfilePresented = true }
+                .padding(.top, Layout.profileButtonTop)
+                .padding(.trailing, Layout.profileButtonTrailing)
         }
+        .ignoresSafeArea(edges: .top)
+        .background(Color.backMain)
         .fullScreenCover(isPresented: $isProfilePresented) {
             ProfileView(profileService: env.profileService)
         }
-        .fullScreenCover(isPresented: $isSearchPresented) {
-            SearchView()
-        }
-        .fullScreenCover(isPresented: $isTruthOrDarePacksPresented) {
-            TruthOrDarePacksView(feedService: env.feedService)
-        }
-        .fullScreenCover(isPresented: $isCreateTruthOrDarePresented) {
-            CreateTruthOrDareView(service: env.truthOrDareCreationService)
+        .fullScreenCover(isPresented: $isTruthOrDarePresented) {
+            StartGameView(service: env.truthOrDareService)
         }
         .alert(
             "Coming soon",
@@ -113,13 +74,74 @@ struct MainView: View {
         } message: { activity in
             Text("\(activity) will be available in upcoming updates. Stay tuned!")
         }
-        .task {
-            await loadProfile()
-        }
     }
 
-    private func loadProfile() async {
-        profile = try? await env.profileService.fetchCurrentProfile()
+    /// Белая подложка со скруглённым верхом и сеткой категорий.
+    private var categoriesSheet: some View {
+        LazyVGrid(columns: columns, spacing: Layout.gridSpacing) {
+            GameViewButton(
+                title: "Truth or Dare",
+                image: .lips,
+                action: { isTruthOrDarePresented = true },
+                imageOffset: .init(width: 33.25, height: 37.4),
+                imageRotation: -10.32,
+                imageSize: .init(width: 150.58, height: 102.48)
+            )
+
+            GameViewButton(
+                title: "Tests",
+                image: .mirror,
+                action: { showComingSoon("Tests") },
+                imageOffset: .init(width: 4.65, height: 46.15),
+                imageRotation: 4.3,
+                imageSize: .init(width: 206.39, height: 206.39)
+            )
+
+            GameViewButton(
+                title: "CodeNames",
+                image: .rings,
+                action: { showComingSoon("CodeNames") },
+                imageOffset: .init(width: 28.5, height: 25),
+                imageRotation: 0,
+                imageSize: .init(width: 143, height: 143)
+            )
+
+            GameViewButton(
+                title: "Confess",
+                image: .hat,
+                action: { showComingSoon("Confess") },
+                imageOffset: .init(width: 29.47, height: 32.97),
+                imageRotation: 15.39,
+                imageSize: .init(width: 169.29, height: 169.29),
+                imageMirrored: true
+            )
+        }
+        .padding(.horizontal, Layout.horizontalPadding)
+        .padding(.top, Layout.horizontalPadding)
+        .padding(.bottom, 60)
+        .frame(maxWidth: .infinity)
+        .background(
+            UnevenRoundedRectangle(
+                topLeadingRadius: Layout.sheetCornerRadius,
+                topTrailingRadius: Layout.sheetCornerRadius,
+                style: .continuous
+            )
+            .fill(Color.backMain)
+        )
+    }
+}
+
+/// Кнопка профиля в правом верхнем углу — показывает выбранный аватар.
+struct ProfileAlienButton: View {
+    let action: () -> Void
+
+    @ObservedObject private var avatarStore = AvatarStore.shared
+
+    var body: some View {
+        Button(action: action) {
+            ProfileAvatarView(avatar: avatarStore.avatar, size: 40)
+        }
+        .buttonStyle(.plain)
     }
 }
 

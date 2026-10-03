@@ -9,126 +9,178 @@ import SwiftUI
 
 struct ProfileView: View {
     @Environment(\.appEnvironment) private var env
-    @StateObject private var viewModel: ProfileViewModel
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject private var session: SessionStore
-    @State private var isMyPacksPresented = false
+    @StateObject private var viewModel: ProfileViewModel
+    @ObservedObject private var avatarStore = AvatarStore.shared
+
+    @State private var isMyCardsPresented = false
+    @State private var isAvatarPickerPresented = false
+    @State private var resetPasswordMessage: String?
 
     init(profileService: ProfileService) {
         _viewModel = StateObject(wrappedValue: ProfileViewModel(profileService: profileService))
     }
 
-    var headerView: some View {
-        ZStack {
-            Text("Profile")
-                .font(Font.custom("SF Pro", size: 20).weight(.semibold))
-                .foregroundColor(.black)
-
-            HStack {
-                Spacer()
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 20, weight: .semibold))
-                        .foregroundColor(.black.opacity(0.7))
-                }
-            }
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 20)
-    }
-
-    var avatarSection: some View {
-        VStack(spacing: 18) {
-            ProfileAvatarView(
-                text: viewModel.profile?.avatarInitial ?? "?",
-                backgroundColor: Color(hex: viewModel.profile?.avatarColorHex ?? "CAA2FF")
-            )
-
-            Text(viewModel.profile?.displayUsername ?? "")
-                .font(Font.custom("SF Pro", size: 20).weight(.medium))
-                .foregroundColor(.black)
-        }
-        .padding(.top, 50)
-    }
-
-    var accountSection: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Account")
-                .font(Font.custom("SF Pro", size: 18).weight(.semibold))
-                .foregroundColor(.black)
-
-            ProfileAccountCard(
-                email: viewModel.profile?.email ?? "",
-                onLogout: {
-                    Task {
-                        await viewModel.logout()
-                        dismiss()
-                    }
-                }
-            )
-        }
-        .padding(.horizontal, 32)
-        .padding(.top, 30)
-    }
-
-    var contentSection: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Content")
-                .font(Font.custom("SF Pro", size: 18).weight(.semibold))
-                .foregroundColor(.black)
-
-            HStack(spacing: 16) {
-                ProfileContentCard(
-                    title: "Favorites",
-                    imageName: "heart",
-                    imageSize: .init(width: 155, height: 155),
-                    imageOffset: .init(width: 5, height: 35),
-                    imageRotation: 13.56,
-                    action: { /* TODO: open favorites */ }
-                )
-
-                ProfileContentCard(
-                    title: "My packs",
-                    imageName: "cards",
-                    imageSize: .init(width: 160, height: 160),
-                    imageOffset: .init(width: 15, height: 30),
-                    showsComingSoon: false,
-                    action: { isMyPacksPresented = true }
-                )
-            }
-        }
-        .padding(.horizontal, 32)
-        .padding(.top, 30)
+    /// Размеры из макета (iPhone 15 Pro, 393 × 852).
+    private enum Layout {
+        static let sheetTop: CGFloat = 51
+        static let sheetCornerRadius: CGFloat = 36
+        static let horizontalPadding: CGFloat = 22
+        static let avatarSize: CGFloat = 82
     }
 
     var body: some View {
         ZStack {
-            Color(hex: "B3B3B3").ignoresSafeArea()
+            Color(hex: "B3B3B3")
+                .ignoresSafeArea()
 
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        headerView
-                        avatarSection
-                        accountSection
-                        contentSection
-                        Spacer(minLength: 40)
+            sheet
+                .padding(.top, Layout.sheetTop)
+                .ignoresSafeArea(edges: [.top, .bottom])
+                .blur(radius: isAvatarPickerPresented ? 7.5 : 0)
+
+            if isAvatarPickerPresented {
+                AvatarPickerView(
+                    initialAvatar: avatarStore.avatar,
+                    onSave: { avatar in
+                        avatarStore.save(avatar)
+                        withAnimation(.easeInOut(duration: 0.2)) { isAvatarPickerPresented = false }
+                    },
+                    onCancel: {
+                        withAnimation(.easeInOut(duration: 0.2)) { isAvatarPickerPresented = false }
                     }
-                }
+                )
+                .transition(.opacity)
             }
-            .background(Color.white)
-            .clipShape(RoundedRectangle(cornerRadius: 36))
-            .padding(.top, 59)
-            .ignoresSafeArea(edges: .bottom)
         }
         .task {
             await viewModel.load()
         }
-        .fullScreenCover(isPresented: $isMyPacksPresented) {
-            MyGamesView(gameService: env.gameService)
+        .fullScreenCover(isPresented: $isMyCardsPresented) {
+            MyCardsView(service: env.truthOrDareService)
         }
+        .alert(
+            "Reset password",
+            isPresented: Binding(
+                get: { resetPasswordMessage != nil },
+                set: { if !$0 { resetPasswordMessage = nil } }
+            ),
+            presenting: resetPasswordMessage
+        ) { _ in
+            Button("OK", role: .cancel) { resetPasswordMessage = nil }
+        } message: { message in
+            Text(message)
+        }
+    }
+
+    private var sheet: some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.top, 30)
+
+            avatarSection
+                .padding(.top, 26)
+
+            ProfileSettingsCard(rows: settingsRows)
+                .padding(.horizontal, Layout.horizontalPadding)
+                .padding(.top, 34)
+
+            Spacer(minLength: 24)
+
+            logoutButton
+                .padding(.bottom, 28)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.backMain)
+        .clipShape(RoundedRectangle(cornerRadius: Layout.sheetCornerRadius))
+    }
+
+    private var header: some View {
+        ZStack {
+            Text("Profile")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(Color.text)
+
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Color.text.opacity(0.7))
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, Layout.horizontalPadding)
+    }
+
+    private var avatarSection: some View {
+        VStack(spacing: 8) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { isAvatarPickerPresented = true }
+            } label: {
+                ProfileAvatarView(avatar: avatarStore.avatar, size: Layout.avatarSize)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { isAvatarPickerPresented = true }
+            } label: {
+                Text("change")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color(hex: "8A5ACA"))
+                    .underline()
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private var settingsRows: [ProfileSettingsRow] {
+        [
+            ProfileSettingsRow(
+                systemImage: "person.text.rectangle",
+                title: "Name",
+                value: viewModel.profile?.username ?? ""
+            ),
+            ProfileSettingsRow(
+                systemImage: "envelope",
+                title: "Email",
+                value: viewModel.profile?.email ?? ""
+            ),
+            ProfileSettingsRow(
+                systemImage: "key",
+                title: "Reset password",
+                action: { resetPassword() }
+            ),
+            ProfileSettingsRow(
+                systemImage: "rectangle.stack",
+                title: "My cards",
+                action: { isMyCardsPresented = true }
+            )
+        ]
+    }
+
+    private var logoutButton: some View {
+        Button {
+            Task {
+                await viewModel.logout()
+                dismiss()
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "rectangle.portrait.and.arrow.right")
+                    .font(.system(size: 15, weight: .medium))
+                Text("Log out")
+                    .font(.system(size: 15, weight: .medium))
+            }
+            .foregroundStyle(.red)
+        }
+        .buttonStyle(.plain)
+    }
+
+    // TODO: Подключить, когда на бэкенде появится сброс пароля.
+    private func resetPassword() {
+        resetPasswordMessage = "Password reset isn't available yet. It's coming in one of the next updates."
     }
 }
 

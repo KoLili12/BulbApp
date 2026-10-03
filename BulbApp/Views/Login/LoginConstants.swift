@@ -5,7 +5,7 @@
 //  Created by Николай Жирнов on 26.03.2026.
 //
 
-import Foundation
+import SwiftUI
 
 enum LoginConstants {
     static let phrases = [
@@ -22,12 +22,12 @@ enum LoginConstants {
         static let cursorBlink: Duration = .milliseconds(530)
     }
 
+    /// Фиолетовый из макета (#8A5ACA, фон Dare и кнопка «start») — общий для фона экрана и кнопки e-mail.
+    static let accent = Color.startAccent
+
     enum Layout {
         static let horizontalPadding: CGFloat = 24
         static let buttonPadding: CGFloat = 26
-        static let buttonHeight: CGFloat = 50
-        static let cornerRadius: CGFloat = 28
         static let authBlockRadius: CGFloat = 36
-        static let authBlockHeight: CGFloat = 281
     }
 }

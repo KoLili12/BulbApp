@@ -4,6 +4,7 @@ struct LoginView: View {
     @State private var viewModel = LoginViewModel()
     @StateObject private var touchViewModel = TouchGameViewModel()
     @State private var isAuthFlowPresented = false
+    @State private var panelFrame: CGRect = .zero
 
     var body: some View {
         ZStack {
@@ -22,28 +23,34 @@ struct LoginView: View {
     // MARK: - Layers
 
     private var backgroundColor: some View {
-        Color(red: 0.52, green: 0.77, blue: 0)
+        LoginConstants.accent
             .ignoresSafeArea()
     }
 
+    /// Та же механика кругов, что в Touch-игре: круги сливаются друг с другом
+    /// и с белой панелью внизу. Слои на весь экран, чтобы их координаты
+    /// совпадали с координатами касаний и кадром панели.
     private var gameLayer: some View {
-        GeometryReader { geo in
-            ZStack {
-                ForEach(touchViewModel.circles) { circle in
-                    CircleView(
-                        circle: circle,
-                        isWinner: touchViewModel.winnerId == circle.id
-                    )
-                    .animation(.easeInOut, value: circle.position)
-                    .position(circle.position)
-                }
+        ZStack {
+            GooeyCirclesLayer(
+                circles: touchViewModel.circles,
+                anchors: panelAnchors,
+                color: Color.backMain
+            )
 
-                MultitouchView(
-                    viewModel: touchViewModel,
-                    safeAreaTop: geo.safeAreaInsets.top
-                )
-            }
+            MultitouchView(viewModel: touchViewModel, safeAreaTop: 0)
         }
+        .ignoresSafeArea()
+    }
+
+    /// Панель скруглена только сверху, а якорь — скруглённый прямоугольник:
+    /// продлеваем его за нижний край экрана, чтобы нижние углы были не видны.
+    private var panelAnchors: [GooeyAnchor] {
+        guard panelFrame != .zero else { return [] }
+        let radius = LoginConstants.Layout.authBlockRadius
+        var rect = panelFrame
+        rect.size.height += radius
+        return [GooeyAnchor(rect: rect, cornerRadius: radius)]
     }
 
     private var contentLayer: some View {
@@ -56,13 +63,14 @@ struct LoginView: View {
 
             Spacer()
 
-            AuthButtonsView(
-                onApple: { /* TODO */ },
-                onGoogle: { /* TODO */ },
-                onEmail: {
-                    isAuthFlowPresented = true
-                }
-            )
+            AuthButtonsView {
+                isAuthFlowPresented = true
+            }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                panelFrame = $0
+            }
         }
         .ignoresSafeArea()
     }

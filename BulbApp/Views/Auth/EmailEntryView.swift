@@ -11,52 +11,57 @@ struct EmailEntryView: View {
     var onLogIn: (String) -> Void = { _ in }
 
     @State private var email: String = ""
-    @FocusState private var isFocused: Bool
+    @FocusState private var focus: Bool?
+
+    private var trimmedEmail: String {
+        email.trimmingCharacters(in: .whitespaces)
+    }
 
     private var isValid: Bool {
-        email.contains("@") && email.contains(".") && email.count >= 5
+        trimmedEmail.isPlausibleEmail
     }
 
     var body: some View {
         AuthScreenContainer(
-            title: "Log in or sign up",
-            onClose: onClose,
-            content: {
-                VStack(spacing: 16) {
-                    AuthTextField(
-                        placeholder: "Email",
-                        text: $email,
-                        keyboardType: .emailAddress,
-                        textContentType: .emailAddress
-                    )
-                    .focused($isFocused)
-
-                    HStack(spacing: 4) {
-                        Text("Already have an account?")
-                            .foregroundColor(.white.opacity(0.7))
-                        Button("Log in") { onLogIn(email) }
-                            .foregroundColor(Color(hex: "8A5ACA"))
-                    }
-                    .font(Font.custom("SF Pro", size: 15))
+            title: "What's your e-mail?",
+            subtitle: Text("We'll send a 6-digit code to confirm it's you."),
+            showsBack: false,
+            onClose: onClose
+        ) {
+            AuthTextField(
+                placeholder: "you@example.com",
+                text: $email,
+                focus: $focus,
+                field: true,
+                systemImage: "envelope",
+                keyboardType: .emailAddress,
+                textContentType: .emailAddress,
+                submitLabel: .continue,
+                onSubmit: submit
+            )
+        } footer: {
+            VStack(spacing: 18) {
+                AuthPrimaryButton(title: "Continue", action: submit, isEnabled: isValid)
+                AuthLinkRow(prompt: "Already have an account?", linkTitle: "Log in") {
+                    onLogIn(trimmedEmail)
                 }
-                .padding(.horizontal, 19)
-            },
-            bottomButton: {
-                AnyView(
-                    AuthPrimaryButton(
-                        title: "Next",
-                        action: { onNext(email) },
-                        isEnabled: isValid
-                    )
-                )
-            }
-        )
-        .navigationBarBackButtonHidden(true)
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                isFocused = true
             }
         }
+        .task { focus = true }
+    }
+
+    private func submit() {
+        guard isValid else { return }
+        onNext(trimmedEmail)
+    }
+}
+
+extension String {
+    /// Грубая проверка на клиенте: точная — на бэкенде.
+    var isPlausibleEmail: Bool {
+        let parts = split(separator: "@", omittingEmptySubsequences: false)
+        return parts.count == 2 && !parts[0].isEmpty && parts[1].contains(".")
+            && !parts[1].hasSuffix(".") && !contains(" ")
     }
 }
 

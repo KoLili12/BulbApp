@@ -7,7 +7,7 @@ import SwiftUI
 
 enum AuthStep: Hashable {
     case login(email: String)
-    case otp(email: String, prefilledCode: String?)
+    case otp(email: String)
     case password(email: String, setupToken: String)
     case nickname(email: String, setupToken: String, password: String)
 }
@@ -17,14 +17,14 @@ struct AuthFlowView: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var session: SessionStore
     @State private var path: [AuthStep] = []
-    @State private var errorMessage: String?
+    @State private var requestState = AuthRequestState()
 
     var body: some View {
         NavigationStack(path: $path) {
             EmailEntryView(
                 onClose: { dismiss() },
                 onNext: { email in
-                    Task { await sendCode(email: email) }
+                    perform { try await sendCode(email: email) }
                 },
                 onLogIn: { email in
                     path.append(.login(email: email))
@@ -37,19 +37,18 @@ struct AuthFlowView: View {
                         initialEmail: email,
                         onClose: { dismiss() },
                         onNext: { mail, pass in
-                            Task { await loginWithPassword(email: mail, password: pass) }
+                            perform { try await loginWithPassword(email: mail, password: pass) }
                         }
                     )
-                case .otp(let email, let prefilled):
+                case .otp(let email):
                     OTPCodeView(
                         email: email,
-                        prefilledCode: prefilled,
                         onClose: { dismiss() },
                         onNext: { code in
-                            Task { await verifyCode(email: email, code: code) }
+                            perform { try await verifyCode(email: email, code: code) }
                         },
                         onResend: {
-                            Task { await sendCode(email: email, advance: false) }
+                            perform { try await sendCode(email: email, advance: false) }
                         }
                     )
                 case .password(let email, let setupToken):
@@ -63,61 +62,71 @@ struct AuthFlowView: View {
                     NicknameView(
                         onClose: { dismiss() },
                         onComplete: { nickname in
-                            Task { await completeSignup(setupToken: setupToken, username: nickname, password: password) }
+                            perform {
+                                try await completeSignup(setupToken: setupToken, username: nickname, password: password)
+                            }
                         }
                     )
                 }
             }
         }
-        .alert("Error", isPresented: errorBinding, presenting: errorMessage) { _ in
-            Button("OK", role: .cancel) { errorMessage = nil }
-        } message: { Text($0) }
+        .environment(\.authRequestState, requestState)
+        .environment(\.clearAuthError, { requestState.errorMessage = nil })
+        // Ошибка относится к экрану, на котором случилась: при переходе её убираем.
+        .onChange(of: path) {
+            requestState.errorMessage = nil
+        }
     }
 
-    private var errorBinding: Binding<Bool> {
-        Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })
-    }
-
-    private func sendCode(email: String, advance: Bool = true) async {
-        do {
-            let devCode = try await env.authService.sendCode(email: email)
-            if advance {
-                path.append(.otp(email: email, prefilledCode: devCode))
+    /// Запускает запрос шага: крутилка на кнопке, ошибка — текстом под полями.
+    private func perform(_ operation: @escaping () async throws -> Void) {
+        guard !requestState.isLoading else { return }
+        requestState = AuthRequestState(isLoading: true)
+        Task {
+            do {
+                try await operation()
+                requestState.isLoading = false
+            } catch {
+                requestState = AuthRequestState(errorMessage: error.localizedDescription)
             }
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
-    private func verifyCode(email: String, code: String) async {
+    private func sendCode(email: String, advance: Bool = true) async throws {
         do {
-            let token = try await env.authService.verifyCode(email: email, code: code)
-            path.append(.password(email: email, setupToken: token))
-        } catch {
-            errorMessage = error.localizedDescription
+            try await env.authService.startRegistration(email: email)
+            if advance {
+                path.append(.otp(email: email))
+            }
+        } catch APIError.http(_, "email_taken", _) where advance {
+            // Аккаунт уже есть — сразу на вход с этим e-mail.
+            path.append(.login(email: email))
         }
     }
 
-    private func completeSignup(setupToken: String, username: String, password: String) async {
+    private func verifyCode(email: String, code: String) async throws {
+        let token = try await env.authService.confirmRegistration(email: email, code: code)
+        path.append(.password(email: email, setupToken: token))
+    }
+
+    private func completeSignup(setupToken: String, username: String, password: String) async throws {
         do {
-            let tokens = try await env.authService.completeSignup(
+            let tokens = try await env.authService.completeRegistration(
                 setupToken: setupToken,
                 username: username,
                 password: password
             )
-            session.setTokens(access: tokens.accessToken, refresh: tokens.refreshToken)
-        } catch {
-            errorMessage = error.localizedDescription
+            session.setTokens(tokens)
+        } catch let error as APIError where error.code == "invalid_setup_token" {
+            // Одноразовый токен регистрации истёк — начинаем с e-mail заново.
+            path.removeAll()
+            throw error
         }
     }
 
-    private func loginWithPassword(email: String, password: String) async {
-        do {
-            let tokens = try await env.authService.login(email: email, password: password)
-            session.setTokens(access: tokens.accessToken, refresh: tokens.refreshToken)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
+    private func loginWithPassword(email: String, password: String) async throws {
+        let tokens = try await env.authService.login(email: email, password: password)
+        session.setTokens(tokens)
     }
 }
 

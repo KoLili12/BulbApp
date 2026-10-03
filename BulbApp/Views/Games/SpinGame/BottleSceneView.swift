@@ -5,6 +5,7 @@
 
 import SwiftUI
 import RealityKit
+import QuartzCore
 
 @MainActor
 final class BottleController {
@@ -18,20 +19,30 @@ final class BottleController {
         bottle.transform.rotation = spin * layFlatRotation
     }
 
+    private var spinTask: Task<Void, Never>?
+
+    /// Крутит бутылку на `deltaAngle` радиан с замедлением к концу.
+    /// Угол обновляется покадрово: `move(to:)` интерполирует кватернион
+    /// по кратчайшей дуге, и полные обороты при нём теряются.
     func spin(deltaAngle: Float, duration: TimeInterval) {
-        guard let bottle else { return }
-        currentAngle += deltaAngle
+        spinTask?.cancel()
 
-        var target = bottle.transform
-        let spin = simd_quatf(angle: currentAngle, axis: [0, 0, 1])
-        target.rotation = spin * layFlatRotation
+        let startAngle = currentAngle
+        let startTime = CACurrentMediaTime()
 
-        bottle.move(
-            to: target,
-            relativeTo: bottle.parent,
-            duration: duration,
-            timingFunction: .easeOut
-        )
+        spinTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let progress = min((CACurrentMediaTime() - startTime) / duration, 1)
+                // easeOutCubic: стартует быстро и плавно останавливается.
+                let eased = 1 - pow(1 - progress, 3)
+                currentAngle = startAngle + deltaAngle * Float(eased)
+                applyRotation()
+
+                if progress >= 1 { return }
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+        }
     }
 }
 

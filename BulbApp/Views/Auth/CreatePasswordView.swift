@@ -11,55 +11,69 @@ struct CreatePasswordView: View {
 
     @State private var password: String = ""
     @State private var confirm: String = ""
-    @FocusState private var focusedField: Field?
+    @FocusState private var focus: Field?
 
     private enum Field { case password, confirm }
 
-    private var isValid: Bool {
-        password.count >= 8 && password == confirm
+    /// Бэкенд принимает 8–72 символа (72 байта — предел bcrypt).
+    private var hasValidLength: Bool {
+        AuthLimits.passwordLength.contains(password.count)
+            && password.utf8.count <= AuthLimits.passwordLength.upperBound
     }
+
+    private var passwordsMatch: Bool {
+        !confirm.isEmpty && password == confirm
+    }
+
+    private var isValid: Bool { hasValidLength && passwordsMatch }
 
     var body: some View {
         AuthScreenContainer(
             title: "Create a password",
-            subtitle: "Use at least 8 characters. You’ll use it to log in next time.",
-            onClose: onClose,
-            content: {
-                VStack(spacing: 14) {
-                    AuthTextField(
-                        placeholder: "Password",
-                        text: $password,
-                        isSecure: true,
-                        textContentType: .newPassword
-                    )
-                    .focused($focusedField, equals: .password)
-
-                    AuthTextField(
-                        placeholder: "Confirm password",
-                        text: $confirm,
-                        isSecure: true,
-                        textContentType: .newPassword
-                    )
-                    .focused($focusedField, equals: .confirm)
-                }
-                .padding(.horizontal, 19)
-            },
-            bottomButton: {
-                AnyView(
-                    AuthPrimaryButton(
-                        title: "Next",
-                        action: { onNext(password) },
-                        isEnabled: isValid
-                    )
+            subtitle: Text("You'll use it to log in next time."),
+            step: (2, 3),
+            onClose: onClose
+        ) {
+            VStack(alignment: .leading, spacing: 14) {
+                AuthTextField(
+                    placeholder: "Password",
+                    text: $password,
+                    focus: $focus,
+                    field: .password,
+                    systemImage: "lock",
+                    isSecure: true,
+                    textContentType: .newPassword,
+                    onSubmit: { focus = .confirm }
                 )
+
+                AuthTextField(
+                    placeholder: "Repeat password",
+                    text: $confirm,
+                    focus: $focus,
+                    field: .confirm,
+                    systemImage: "lock.rotation",
+                    isSecure: true,
+                    textContentType: .newPassword,
+                    submitLabel: .continue,
+                    onSubmit: submit
+                )
+
+                VStack(alignment: .leading, spacing: 8) {
+                    AuthRequirementRow(title: "At least 8 characters", isMet: hasValidLength)
+                    AuthRequirementRow(title: "Passwords match", isMet: passwordsMatch)
+                }
+                .padding(.top, 6)
+                .padding(.leading, 6)
             }
-        )
-        .navigationBarBackButtonHidden(true)
-        .onAppear {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                focusedField = .password
-            }
+        } footer: {
+            AuthPrimaryButton(title: "Continue", action: submit, isEnabled: isValid)
         }
+        .task { focus = .password }
+    }
+
+    private func submit() {
+        guard isValid else { return }
+        onNext(password)
     }
 }
 

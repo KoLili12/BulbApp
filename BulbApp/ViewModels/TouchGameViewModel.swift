@@ -47,6 +47,11 @@ final class TouchGameViewModel: ObservableObject {
     func touchEnded(id: ObjectIdentifier) {
         circles.removeAll { $0.touchId == id }
 
+        // Все отпустили палец — раунд закончен, можно играть заново.
+        if circles.isEmpty {
+            winnerId = nil
+        }
+
         if winnerId == nil {
             cancelCountdown()
             cancelHoldTimer()
@@ -107,6 +112,8 @@ final class TouchGameViewModel: ObservableObject {
 
         let winnerIndex = Int.random(in: 0..<circles.count)
         circles[winnerIndex].isPressed = true
+        circles[winnerIndex].wonAt = Date()
+        winnerId = circles[winnerIndex].id
 
         let notification = UINotificationFeedbackGenerator()
         notification.notificationOccurred(.success)

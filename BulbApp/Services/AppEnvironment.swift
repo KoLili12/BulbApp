@@ -6,18 +6,14 @@
 import SwiftUI
 
 struct AppEnvironment {
-    var feedService: FeedService
-    var gameService: GameService
-    var profileService: ProfileService
     var authService: AuthService
-    var truthOrDareCreationService: TruthOrDareCreationService
+    var profileService: ProfileService
+    var truthOrDareService: TruthOrDareService
 
     static let mock = AppEnvironment(
-        feedService: MockFeedService(),
-        gameService: MockGameService(),
-        profileService: MockProfileService(),
         authService: LiveAuthService(api: APIClient()),
-        truthOrDareCreationService: MockTruthOrDareCreationService()
+        profileService: MockProfileService(),
+        truthOrDareService: MockTruthOrDareService()
     )
 
     @MainActor
@@ -25,11 +21,9 @@ struct AppEnvironment {
         let api = APIClient(sessionStore: session)
         let auth = LiveAuthService(api: api)
         return AppEnvironment(
-            feedService: LiveFeedService(api: api),
-            gameService: LiveGameService(api: api),
-            profileService: LiveProfileService(api: api, session: session, auth: auth),
             authService: auth,
-            truthOrDareCreationService: LiveTruthOrDareCreationService(api: api)
+            profileService: LiveProfileService(api: api, session: session, auth: auth),
+            truthOrDareService: LiveTruthOrDareService(api: api)
         )
     }
 }

@@ -19,7 +19,7 @@ struct TypingHeaderView: View {
 
             Text("touch the screen")
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(.black.opacity(0.75))
+                .foregroundStyle(.white.opacity(0.75))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, LoginConstants.Layout.horizontalPadding)
@@ -28,11 +28,11 @@ struct TypingHeaderView: View {
     private var styledText: AttributedString {
         var main = AttributedString(text)
         main.font = .system(size: 40, weight: .black)
-        main.foregroundColor = .black
+        main.foregroundColor = .white
 
         var cursor = AttributedString(showCursor ? "|" : " ")
         cursor.font = .system(size: 45, weight: .ultraLight)
-        cursor.foregroundColor = .black
+        cursor.foregroundColor = .white
 
         return main + cursor
     }
