@@ -124,15 +124,18 @@ final class DotFieldSimulation {
         var displacement: CGFloat { hypot(offset.dx, offset.dy) }
     }
 
-    // Геометрия облака из макета (393 × 304): колонки через ~16.5pt по всей ширине,
-    // в каждой 7 точек; облако сужается от ±88pt у края до ±46pt в центре.
+    // Геометрия облака: колонки через ~16.5pt по всей ширине, в каждой 7 точек.
+    // Форма — «песочные часы» на боку: в середине облако почти ровное (±48pt),
+    // а ближе к краям экрана резко раскрывается вверх и вниз (до ±122pt).
     static let knobDiameter: CGFloat = 77
     static let maxPull: CGFloat = 14
     private static let columnSpacing: CGFloat = 16.54
     private static let edgeInset: CGFloat = 6.9
     private static let rowsPerColumn = 7
-    private static let outerHalfHeight: CGFloat = 88
-    private static let innerHalfHeight: CGFloat = 46
+    private static let outerHalfHeight: CGFloat = 122
+    private static let innerHalfHeight: CGFloat = 48
+    /// Чем больше степень, тем дольше края остаются плоскими и тем круче загибаются у бортов.
+    private static let flareExponent: CGFloat = 3.5
 
     /// Радиус, на котором притяжение сильнее всего — сразу за краем стика.
     private static let pullRadius: CGFloat = 48
@@ -176,7 +179,7 @@ final class DotFieldSimulation {
     /// у центра облако уже, к краям экрана — шире.
     func halfHeight(atDistance distance: CGFloat) -> CGFloat {
         let t = min(max(distance / max(outerDistance, 1), 0), 1)
-        return Self.innerHalfHeight + (Self.outerHalfHeight - Self.innerHalfHeight) * pow(t, 1.3)
+        return Self.innerHalfHeight + (Self.outerHalfHeight - Self.innerHalfHeight) * pow(t, Self.flareExponent)
     }
 
     /// Держит стик внутри облака точек: по бокам — целиком на экране,
