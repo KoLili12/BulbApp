@@ -85,7 +85,7 @@ struct DotJoystickField: View {
         }
     }
 
-    private static let dotColor = Color(red: 173 / 255, green: 173 / 255, blue: 173 / 255)
+    private static let dotColor = Color(red: 173 / 255, green: 173 / 255, blue: 173 / 255).opacity(0.6)
     private static let dotDiameter: CGFloat = 3.8
 }
 
@@ -124,16 +124,16 @@ final class DotFieldSimulation {
         var displacement: CGFloat { hypot(offset.dx, offset.dy) }
     }
 
-    // Геометрия облака: колонки через ~16.5pt по всей ширине, в каждой 7 точек.
-    // Форма — «песочные часы» на боку: в середине облако почти ровное (±48pt),
-    // а ближе к краям экрана резко раскрывается вверх и вниз (до ±122pt).
+    // Геометрия облака: колонки через ~16.5pt по всей ширине, в каждой 5 точек.
+    // Форма — «песочные часы» на боку: в середине облако почти ровное (±32pt),
+    // а ближе к краям экрана резко раскрывается вверх и вниз (до ±81pt).
     static let knobDiameter: CGFloat = 77
     static let maxPull: CGFloat = 14
     private static let columnSpacing: CGFloat = 16.54
     private static let edgeInset: CGFloat = 6.9
-    private static let rowsPerColumn = 7
-    private static let outerHalfHeight: CGFloat = 122
-    private static let innerHalfHeight: CGFloat = 48
+    private static let rowsPerColumn = 5
+    private static let outerHalfHeight: CGFloat = 81.3
+    private static let innerHalfHeight: CGFloat = 32
     /// Чем больше степень, тем дольше края остаются плоскими и тем круче загибаются у бортов.
     private static let flareExponent: CGFloat = 3.5
 
@@ -183,12 +183,12 @@ final class DotFieldSimulation {
     }
 
     /// Держит стик внутри облака точек: по бокам — целиком на экране,
-    /// сверху и снизу — не дальше, чем на ~треть диаметра за крайний ряд.
+    /// сверху и снизу — не дальше, чем на ~0.3 диаметра за крайний ряд.
     func clampKnob(_ point: CGPoint) -> CGPoint {
         let radius = Self.knobDiameter / 2
         let maxDX = max(size.width / 2 - radius - 4, 0)
         let dx = min(max(point.x - center.x, -maxDX), maxDX)
-        let maxDY = max(halfHeight(atDistance: abs(dx)) - radius * 0.6, 0)
+        let maxDY = max(halfHeight(atDistance: abs(dx)) - radius * 0.4, 0)
         let dy = min(max(point.y - center.y, -maxDY), maxDY)
         return CGPoint(x: center.x + dx, y: center.y + dy)
     }
