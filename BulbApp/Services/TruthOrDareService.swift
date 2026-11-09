@@ -94,6 +94,8 @@ struct LiveTruthOrDareService: TruthOrDareService {
     private struct StartSessionRequest: Encodable {
         let type: CardType?
         let intensities: [CardIntensity]
+        /// Подмешивать в колоду свои карточки, в том числе ещё не прошедшие модерацию.
+        let shuffleYourCards = true
     }
 
     private struct EventsRequest: Encodable {
@@ -107,7 +109,9 @@ struct LiveTruthOrDareService: TruthOrDareService {
                 "text": text,
                 "type": String(type.rawValue),
                 // Пишут обычно на языке устройства — иначе бэкенд сохранит карточку как `en`.
-                "locale": CardLocale.current.rawValue
+                "locale": CardLocale.current.rawValue,
+                // Бэкенд требует длительность таймера (секунды) для каждой карточки.
+                "duration": String(TouchChallenge.defaultTimerSeconds)
             ],
             file: image.map {
                 MultipartFile(fieldName: "image", fileName: "card", mimeType: $0.mimeType, data: $0.data)
