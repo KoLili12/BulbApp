@@ -64,7 +64,7 @@ struct AuthTextField<Field: Hashable>: View {
         .background(
             StartOptionBackground(
                 shape: shape,
-                fill: isFocused ? Color(red: 239 / 255, green: 239 / 255, blue: 239 / 255) : .backgroundButCateg,
+                fill: isFocused ? Color.surfaceSelected : .backgroundButCateg,
                 glow: isFocused ? .soft : nil
             )
         )

@@ -97,7 +97,7 @@ private struct JoystickKnob: View {
 
     var body: some View {
         Circle()
-            .fill(Color(red: 248 / 255, green: 248 / 255, blue: 248 / 255))
+            .fill(Color(lightHex: "F8F8F8", darkHex: "34343A"))
             .shadow(color: .black.opacity(0.1), radius: 4.05, x: 0, y: 2)
             .glossyInnerShadows(Circle(), depth: 2)
             .frame(width: DotFieldSimulation.knobDiameter, height: DotFieldSimulation.knobDiameter)

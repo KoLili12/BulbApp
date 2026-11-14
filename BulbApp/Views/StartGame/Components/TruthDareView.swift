@@ -38,7 +38,7 @@ struct TruthDareView: View {
             .overlay(alignment: .bottom) {
                 // В макете линия сразу под строкой Truth, а не внутри неё.
                 Rectangle()
-                    .fill(.black.opacity(0.5))
+                    .fill(Color.hairline)
                     .frame(height: 0.5)
                     .offset(y: 0.5)
             }

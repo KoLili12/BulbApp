@@ -263,7 +263,7 @@ struct CardTypeChip: View {
     var body: some View {
         Text(type.title)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(.black)
+            .foregroundStyle(Color.text)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(TouchGamePalette(colorScheme: .light).background(for: type).opacity(0.35), in: Capsule())

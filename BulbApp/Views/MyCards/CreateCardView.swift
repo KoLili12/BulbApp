@@ -142,7 +142,7 @@ struct CreateCardView: View {
                             StartOptionBackground(
                                 shape: RoundedRectangle(cornerRadius: 32),
                                 fill: type == option
-                                    ? Color(red: 239 / 255, green: 239 / 255, blue: 239 / 255)
+                                    ? Color.surfaceSelected
                                     : .backgroundButCateg,
                                 glow: type == option ? .soft : nil
                             )

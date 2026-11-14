@@ -33,23 +33,43 @@ enum AvatarIcon: String, CaseIterable, Identifiable, Codable {
     }
 }
 
-/// Цвет подложки аватара — палитра из макета.
+/// Цвет подложки аватара — пастельная палитра. Цвета идут по цветовому кругу:
+/// лента выбора зациклена, и последний цвет плавно переходит в первый.
+/// Порядок можно менять свободно — в UserDefaults хранится `rawValue`.
 enum AvatarColor: String, CaseIterable, Identifiable, Codable {
+    case pink
+    case coral
+    case peach
     case khaki
-    case lilac
-    case periwinkle
+    case lemon
+    case lime
     case green
+    case mint
+    case aqua
+    case sky
+    case periwinkle
+    case lilac
     case purple
+    case orchid
 
     var id: String { rawValue }
 
     var hex: String {
         switch self {
+        case .pink: "FFB3C7"
+        case .coral: "FFA99E"
+        case .peach: "FFC9A3"
         case .khaki: "C2B280"
-        case .lilac: "CAA2FF"
-        case .periwinkle: "8B9CFF"
+        case .lemon: "FFE89A"
+        case .lime: "CFE58A"
         case .green: "8ACE87"
+        case .mint: "A2E4C9"
+        case .aqua: "9ADFE6"
+        case .sky: "A5CFFF"
+        case .periwinkle: "8B9CFF"
+        case .lilac: "CAA2FF"
         case .purple: "9E4DD4"
+        case .orchid: "F0A8E8"
         }
     }
 

@@ -111,10 +111,10 @@ struct TestGameView: View {
                     Text("back")
                         .font(.system(size: 19, weight: .medium))
                 }
-                .foregroundStyle(Color.black.opacity(0.51))
+                .foregroundStyle(Color.text.opacity(0.51))
                 .frame(maxWidth: .infinity)
                 .frame(height: Layout.buttonHeight)
-                .background(buttonBackground(.white))
+                .background(buttonBackground(Color(light: .white, dark: .surfaceSelected)))
             }
             .buttonStyle(.plain)
             .disabled(!viewModel.canGoBack)

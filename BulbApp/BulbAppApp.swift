@@ -23,6 +23,8 @@ struct BulbAppApp: App {
             .animation(.default, value: session.isAuthenticated)
             .environmentObject(session)
             .environment(\.appEnvironment, .live(session: session))
+            // Окно к этому моменту уже создано — ставим сохранённую тему до первого кадра.
+            .onAppear { ThemeStore.shared.apply() }
         }
     }
 }

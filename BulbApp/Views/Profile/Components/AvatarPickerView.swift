@@ -9,13 +9,56 @@ import SwiftUI
 
 /// Выбор аватара: вертикальная лента иконок и горизонтальная лента цветов,
 /// которые пересекаются в центре — там и собирается аватар.
+///
+/// Обе ленты зациклены: набор повторяется `loopCount` раз, а стартуем из
+/// среднего повтора. Когда прокрутка останавливается, лента без анимации
+/// перескакивает на тот же элемент в среднем повторе — картинка при этом
+/// не меняется, а запас в обе стороны восстанавливается, так что листать
+/// по кругу можно бесконечно. Позиция в ленте — сквозной индекс, сам элемент
+/// берётся по остатку от деления.
 struct AvatarPickerView: View {
     let initialAvatar: Avatar
     let onSave: (Avatar) -> Void
     let onCancel: () -> Void
 
-    @State private var icon: AvatarIcon?
-    @State private var color: AvatarColor?
+    @State private var iconIndex: Int?
+    @State private var colorIndex: Int?
+
+    private static let icons = AvatarIcon.allCases
+    private static let colors = AvatarColor.allCases
+    /// Сколько раз повторяется набор. Стеки не ленивые: с ленивыми привязка
+    /// к элементу считается по оценочным размерам и лента встаёт мимо центра.
+    private static let loopCount = 9
+
+    /// Сквозной индекс в среднем повторе для элемента с номером `offset` в наборе.
+    private static func middleIndex(offset: Int, count: Int) -> Int {
+        (loopCount / 2) * count + offset
+    }
+
+    private static func middleIndex<T: Equatable>(of item: T, in items: [T]) -> Int {
+        middleIndex(offset: items.firstIndex(of: item) ?? 0, count: items.count)
+    }
+
+    /// Расстояние между индексами по кругу: одинаковые элементы из разных
+    /// повторов выглядят одинаково, поэтому перескок в середину не виден.
+    private static func loopDistance(_ a: Int, _ b: Int, count: Int) -> Int {
+        let diff = abs(a - b) % count
+        return min(diff, count - diff)
+    }
+
+    /// Возвращает ленту в средний повтор, не меняя выбранный элемент.
+    private func recenter(_ index: Binding<Int?>, fallback: Int, count: Int) {
+        let current = index.wrappedValue ?? fallback
+        let target = Self.middleIndex(offset: current % count, count: count)
+        guard target != current else { return }
+
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { index.wrappedValue = target }
+    }
+
+    private let initialIconIndex: Int
+    private let initialColorIndex: Int
 
     /// Размеры из макета.
     private let colorSize: CGFloat = 128
@@ -26,7 +69,7 @@ struct AvatarPickerView: View {
     private let iconSpacing: CGFloat = 43
     /// Ширина колонки иконок: всё, что вне её, остаётся ленте цветов.
     private let iconColumnWidth: CGFloat = 140
-    private let fadeColor = Color(hex: "F8F8F8")
+    private let fadeColor = Color(lightHex: "F8F8F8", darkHex: "0F0F11")
 
     init(
         initialAvatar: Avatar,
@@ -36,8 +79,10 @@ struct AvatarPickerView: View {
         self.initialAvatar = initialAvatar
         self.onSave = onSave
         self.onCancel = onCancel
-        _icon = State(initialValue: initialAvatar.icon)
-        _color = State(initialValue: initialAvatar.color)
+        initialIconIndex = Self.middleIndex(of: initialAvatar.icon, in: Self.icons)
+        initialColorIndex = Self.middleIndex(of: initialAvatar.color, in: Self.colors)
+        _iconIndex = State(initialValue: initialIconIndex)
+        _colorIndex = State(initialValue: initialColorIndex)
     }
 
     /// Во сколько раз мельче элемент на расстоянии 0, 1, 2… от выбранного.
@@ -46,28 +91,18 @@ struct AvatarPickerView: View {
     /// Дальше двух шагов иконки гаснут — в макете они выключены совсем.
     private static let iconOpacities: [Double] = [1, 1, 1, 0]
 
-    private var selectedIconIndex: Int? {
-        AvatarIcon.allCases.firstIndex(of: icon ?? initialAvatar.icon)
-    }
+    private var selectedIconIndex: Int { iconIndex ?? initialIconIndex }
+    private var selectedColorIndex: Int { colorIndex ?? initialColorIndex }
 
-    private var selectedColorIndex: Int? {
-        AvatarColor.allCases.firstIndex(of: color ?? initialAvatar.color)
-    }
-
-    private func scale(at index: Int, selected: Int?, steps: [CGFloat]) -> CGFloat {
-        guard let selected else { return steps[0] }
-        return steps[min(abs(index - selected), steps.count - 1)]
-    }
-
-    private func opacity(at index: Int, selected: Int?, steps: [Double]) -> Double {
-        guard let selected else { return steps[0] }
-        return steps[min(abs(index - selected), steps.count - 1)]
+    /// Значение для элемента на расстоянии 0, 1, 2… от выбранного.
+    private func step<Value>(at index: Int, selected: Int, count: Int, steps: [Value]) -> Value {
+        steps[min(Self.loopDistance(index, selected, count: count), steps.count - 1)]
     }
 
     private var selection: Avatar {
         Avatar(
-            icon: icon ?? initialAvatar.icon,
-            color: color ?? initialAvatar.color
+            icon: Self.icons[selectedIconIndex % Self.icons.count],
+            color: Self.colors[selectedColorIndex % Self.colors.count]
         )
     }
 
@@ -76,7 +111,7 @@ struct AvatarPickerView: View {
             ZStack {
                 // Тонировка поверх размытого профиля — как в макете:
                 // backdrop-blur 7.5 делает сам ProfileView, здесь только заливка.
-                Color(hex: "F3F3F3").opacity(0.6)
+                Color(lightHex: "F3F3F3", darkHex: "0A0A0C").opacity(0.6)
 
                 colorStrip(width: proxy.size.width)
                     .frame(height: colorStripHeight)
@@ -99,25 +134,30 @@ struct AvatarPickerView: View {
     private func colorStrip(width: CGFloat) -> some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
-                LazyHStack(spacing: colorSpacing) {
-                    ForEach(Array(AvatarColor.allCases.enumerated()), id: \.element) { index, item in
+                HStack(spacing: colorSpacing) {
+                    ForEach(0..<Self.colors.count * Self.loopCount, id: \.self) { index in
                         Circle()
-                            .fill(item.color)
+                            .fill(Self.colors[index % Self.colors.count].color)
                             .frame(width: colorSize, height: colorSize)
                             .shadow(color: .black.opacity(0.15), radius: 7.5, x: 0, y: 4)
                             // В макете 128 в центре, 96 у соседа, 81 у следующего.
-                            .scaleEffect(scale(at: index, selected: selectedColorIndex, steps: Self.colorScales))
+                            .scaleEffect(step(at: index, selected: selectedColorIndex, count: Self.colors.count, steps: Self.colorScales))
                             .animation(.easeOut(duration: 0.2), value: selectedColorIndex)
-                            .id(item)
+                            .id(index)
                     }
                 }
                 .scrollTargetLayout()
             }
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $color, anchor: .center)
+            .scrollPosition(id: $colorIndex, anchor: .center)
             .contentMargins(.horizontal, max((width - colorSize) / 2, 0), for: .scrollContent)
-            .onAppear { reader.scrollTo(initialAvatar.color, anchor: .center) }
+            .onAppear { reader.scrollTo(initialColorIndex, anchor: .center) }
+            .onScrollPhaseChange { _, phase in
+                if phase == .idle {
+                    recenter($colorIndex, fallback: initialColorIndex, count: Self.colors.count)
+                }
+            }
         }
     }
 
@@ -125,25 +165,30 @@ struct AvatarPickerView: View {
     private func iconStrip(size: CGSize) -> some View {
         ScrollViewReader { reader in
             ScrollView(.vertical) {
-                LazyVStack(spacing: iconSpacing) {
-                    ForEach(Array(AvatarIcon.allCases.enumerated()), id: \.element) { index, item in
-                        Image(item.image)
+                VStack(spacing: iconSpacing) {
+                    ForEach(0..<Self.icons.count * Self.loopCount, id: \.self) { index in
+                        Image(Self.icons[index % Self.icons.count].image)
                             .resizable()
                             .scaledToFit()
                             .frame(width: iconSize, height: iconSize)
-                            .scaleEffect(scale(at: index, selected: selectedIconIndex, steps: Self.iconScales))
-                            .opacity(opacity(at: index, selected: selectedIconIndex, steps: Self.iconOpacities))
+                            .scaleEffect(step(at: index, selected: selectedIconIndex, count: Self.icons.count, steps: Self.iconScales))
+                            .opacity(step(at: index, selected: selectedIconIndex, count: Self.icons.count, steps: Self.iconOpacities))
                             .animation(.easeOut(duration: 0.2), value: selectedIconIndex)
-                            .id(item)
+                            .id(index)
                     }
                 }
                 .scrollTargetLayout()
             }
             .scrollIndicators(.hidden)
             .scrollTargetBehavior(.viewAligned)
-            .scrollPosition(id: $icon, anchor: .center)
+            .scrollPosition(id: $iconIndex, anchor: .center)
             .contentMargins(.vertical, max((size.height - iconSize) / 2, 0), for: .scrollContent)
-            .onAppear { reader.scrollTo(initialAvatar.icon, anchor: .center) }
+            .onAppear { reader.scrollTo(initialIconIndex, anchor: .center) }
+            .onScrollPhaseChange { _, phase in
+                if phase == .idle {
+                    recenter($iconIndex, fallback: initialIconIndex, count: Self.icons.count)
+                }
+            }
         }
         .frame(width: iconColumnWidth)
         // В полосе цветов жесты достаются ленте цветов, которая лежит ниже,

@@ -12,6 +12,7 @@ struct ProfileView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var viewModel: ProfileViewModel
     @ObservedObject private var avatarStore = AvatarStore.shared
+    @ObservedObject private var themeStore = ThemeStore.shared
 
     @State private var isMyCardsPresented = false
     @State private var isAvatarPickerPresented = false
@@ -31,7 +32,7 @@ struct ProfileView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: "B3B3B3")
+            Color(lightHex: "B3B3B3", darkHex: "000000")
                 .ignoresSafeArea()
 
             sheet
@@ -156,6 +157,12 @@ struct ProfileView: View {
                 systemImage: "rectangle.stack",
                 title: "My cards",
                 action: { isMyCardsPresented = true }
+            ),
+            ProfileSettingsRow(
+                systemImage: themeStore.theme.systemImage,
+                title: "Theme",
+                value: themeStore.theme.title,
+                action: { themeStore.select(themeStore.theme.next) }
             )
         ]
     }

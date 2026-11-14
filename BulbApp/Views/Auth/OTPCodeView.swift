@@ -96,7 +96,7 @@ struct OTPCodeView: View {
             .background(
                 StartOptionBackground(
                     shape: shape,
-                    fill: isActive ? Color(red: 239 / 255, green: 239 / 255, blue: 239 / 255) : .backgroundButCateg,
+                    fill: isActive ? Color.surfaceSelected : .backgroundButCateg,
                     glow: isActive ? .soft : nil
                 )
             )

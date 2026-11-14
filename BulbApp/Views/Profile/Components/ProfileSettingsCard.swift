@@ -79,13 +79,13 @@ struct ProfileSettingsCard: View {
     private var innerShadows: some View {
         ZStack {
             shape
-                .stroke(Color.white.opacity(0.4), lineWidth: 6)
+                .stroke(Color.glossHighlight, lineWidth: 6)
                 .blur(radius: 4)
                 .offset(y: 3)
                 .mask(shape)
 
             shape
-                .stroke(Color.black.opacity(0.25), lineWidth: 6)
+                .stroke(Color.glossShade, lineWidth: 6)
                 .blur(radius: 4)
                 .offset(y: -3)
                 .mask(shape)

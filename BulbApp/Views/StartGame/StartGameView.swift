@@ -177,13 +177,13 @@ private struct PresentedGame: Identifiable {
 // TODO: Подставлять реальную подборку, когда появится API.
 private struct ExampleCardsView: View {
     private let cornerRadius: CGFloat = 32
-    private let cardFill = Color(red: 250 / 255, green: 1, blue: 242 / 255)
+    private let cardFill = Color(lightHex: "FAFFF2", darkHex: "1B1E17")
 
     var body: some View {
         card(
             text: "Why are pyramids that shape — is it to stop homeless people sleeping on them?",
             fontSize: 18,
-            border: .black.opacity(0.6)
+            border: Color(light: .black.opacity(0.6), dark: .white.opacity(0.3))
         ) {
             ZStack {
                 InnerShadowLayer(shape: shape, color: Color(red: 171 / 255, green: 215 / 255, blue: 60 / 255), blur: 4)
@@ -224,7 +224,7 @@ private struct ExampleCardsView: View {
             .figmaSFPro(size: fontSize, weight: .medium)
             // Шаг строк в макете — 21pt, у системного SF Pro он ~21.5.
             .lineHeight(.exact(points: 21))
-            .foregroundStyle(.black)
+            .foregroundStyle(Color.text)
             .opacity(0.9)
             .frame(maxWidth: .infinity, maxHeight: height == nil ? nil : .infinity, alignment: .topLeading)
             // Текстовый блок в макете 292pt при карточке 333pt: справа отступ 21.
@@ -292,7 +292,7 @@ private struct SafetyModeView: View {
                     StartOptionBackground(
                         shape: RoundedRectangle(cornerRadius: 32),
                         fill: isSelected
-                            ? Color(red: 239 / 255, green: 239 / 255, blue: 239 / 255)
+                            ? Color.surfaceSelected
                             : .backgroundButCateg,
                         glow: isSelected ? .soft : nil
                     )

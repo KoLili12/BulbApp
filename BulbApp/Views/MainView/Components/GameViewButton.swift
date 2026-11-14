@@ -78,11 +78,11 @@ struct GameViewButton: View {
     /// поэтому в скруглениях она заворачивает вверх, как в Figma.
     private var innerShadows: some View {
         ZStack {
-            innerShadow(color: .white.opacity(0.4), offsetY: 3, blur: 2)
+            innerShadow(color: .glossHighlight, offsetY: 3, blur: 2)
 
             // Тёмная тень чуть подтекает под верхнюю кромку, а в макете там
             // чистая светлая полоса — гасим её на первых 8pt.
-            innerShadow(color: .black.opacity(0.25), offsetY: -3, blur: 2)
+            innerShadow(color: .glossShade, offsetY: -3, blur: 2)
                 .mask(
                     VStack(spacing: 0) {
                         LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)

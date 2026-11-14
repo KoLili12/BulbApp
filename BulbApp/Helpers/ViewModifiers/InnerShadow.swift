@@ -52,8 +52,8 @@ extension View {
         overlay {
             // Порядок как в Figma: тёмная тень снизу лежит поверх светлой.
             ZStack {
-                InnerShadowLayer(shape: shape, color: .white.opacity(0.4), y: depth, blur: 4)
-                InnerShadowLayer(shape: shape, color: .black.opacity(0.25), y: -depth, blur: 4)
+                InnerShadowLayer(shape: shape, color: .glossHighlight, y: depth, blur: 4)
+                InnerShadowLayer(shape: shape, color: .glossShade, y: -depth, blur: 4)
             }
         }
     }
