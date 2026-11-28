@@ -20,16 +20,35 @@ final class SessionStore: ObservableObject {
     /// поэтому параллельные 401 ждут одно общее обновление, а не шлют свои.
     private var refreshTask: Task<Void, Error>?
 
-    init() {
-        self.accessToken = UserDefaults.standard.string(forKey: Self.accessKey)
-        self.refreshToken = UserDefaults.standard.string(forKey: Self.refreshKey)
+    /// Токены живут в Keychain, а не в UserDefaults: plist с настройками
+    /// не шифруется отдельно и попадает в резервные копии.
+    private let keychain: KeychainStore
+
+    init(keychain: KeychainStore = KeychainStore()) {
+        self.keychain = keychain
+        Self.migrateFromUserDefaults(into: keychain)
+        self.accessToken = keychain.string(forKey: Self.accessKey)
+        self.refreshToken = keychain.string(forKey: Self.refreshKey)
+    }
+
+    /// Разовый перенос токенов, сохранённых прошлыми версиями в UserDefaults,
+    /// чтобы после обновления приложения пользователя не выкинуло из аккаунта.
+    private static func migrateFromUserDefaults(into keychain: KeychainStore) {
+        let defaults = UserDefaults.standard
+        for key in [accessKey, refreshKey] {
+            guard let legacy = defaults.string(forKey: key) else { continue }
+            if keychain.string(forKey: key) == nil {
+                keychain.set(legacy, forKey: key)
+            }
+            defaults.removeObject(forKey: key)
+        }
     }
 
     func setTokens(_ tokens: AuthTokens) {
         accessToken = tokens.accessToken
         refreshToken = tokens.refreshToken
-        UserDefaults.standard.set(tokens.accessToken, forKey: Self.accessKey)
-        UserDefaults.standard.set(tokens.refreshToken, forKey: Self.refreshKey)
+        keychain.set(tokens.accessToken, forKey: Self.accessKey)
+        keychain.set(tokens.refreshToken, forKey: Self.refreshKey)
     }
 
     func clear() {
@@ -37,8 +56,8 @@ final class SessionStore: ObservableObject {
         refreshTask = nil
         accessToken = nil
         refreshToken = nil
-        UserDefaults.standard.removeObject(forKey: Self.accessKey)
-        UserDefaults.standard.removeObject(forKey: Self.refreshKey)
+        keychain.remove(forKey: Self.accessKey)
+        keychain.remove(forKey: Self.refreshKey)
     }
 
     /// Меняет refresh-токен на новую пару. Если бэкенд токен не принял,

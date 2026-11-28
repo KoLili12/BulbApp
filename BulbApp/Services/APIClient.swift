@@ -41,7 +41,7 @@ enum APIError: Error, LocalizedError {
         case "send_limit": "Too many codes sent. Try again in an hour."
         case "invalid_setup_token": "The sign-up session has expired. Start again."
         case "mail_delivery_failed": "Couldn't send the e-mail. Try again later."
-        case "image_too_large": "The image is too large (max 5 MB)"
+        case "image_too_large": "The image is too large (max 2 MB)"
         case "unsupported_media_type": "Only JPEG, PNG and WebP images are supported"
         case "card_not_found": "Card not found"
         case "session_not_found": "The game has expired. Start a new one."

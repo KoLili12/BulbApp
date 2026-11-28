@@ -243,12 +243,16 @@ struct CreateCardView: View {
         }
     }
 
-    /// Сжимает картинку в JPEG, чтобы уложиться в лимит бэкенда (5 МБ).
+    /// Сжимает картинку в JPEG, чтобы уложиться в лимит бэкенда (2 МБ).
     private static func prepareUpload(_ image: UIImage) throws -> CardImage {
         let maxSide: CGFloat = 2048
         let scale = min(1, maxSide / max(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let resized = UIGraphicsImageRenderer(size: size).image { _ in
+        // Масштаб 1: иначе рендерер умножит размер на плотность экрана (×3)
+        // и вместо 2048 пикселей по длинной стороне получится 6144.
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
         }
 

@@ -59,12 +59,13 @@ struct CardEvent: Encodable, Hashable {
     }
 }
 
-/// Картинка для карточки: бэкенд принимает JPEG, PNG и WebP до 5 МБ.
+/// Картинка для карточки: бэкенд принимает JPEG, PNG и WebP до 2 МБ
+/// (`MaxImageSize = 2 << 20` в сервисе truth-or-dare).
 struct CardImage {
     let data: Data
     let mimeType: String
 
-    static let maxSize = 5 * 1024 * 1024
+    static let maxSize = 2 * 1024 * 1024
 }
 
 /// Сервис truth-or-dare (`/api/v1/tod`).
