@@ -21,6 +21,12 @@ protocol AuthService {
     func login(email: String, password: String) async throws -> AuthTokens
     func refresh(refreshToken: String) async throws -> AuthTokens
     func logout(refreshToken: String) async throws
+    /// Запрашивает сброс пароля. Сервер отвечает одинаково для любого адреса.
+    /// Пока письмо со ссылкой не сделано, одноразовый токен сброса приходит прямо
+    /// в ответе — тогда он возвращается; когда письма появятся, вернётся `nil`.
+    func requestPasswordReset(email: String) async throws -> String?
+    /// Задаёт новый пароль по токену сброса; все сессии пользователя на сервере отзываются.
+    func resetPassword(resetToken: String, newPassword: String) async throws
 }
 
 /// Ограничения полей, которые проверяет бэкенд (`binding` в dto.go).
@@ -42,6 +48,8 @@ struct LiveAuthService: AuthService {
     }
     private struct LoginRequest: Encodable { let email: String; let password: String }
     private struct RefreshRequest: Encodable { let refreshToken: String }
+    private struct ForgotPasswordResponse: Decodable { let resetToken: String? }
+    private struct ResetPasswordRequest: Encodable { let resetToken: String; let newPassword: String }
     private struct TokenResponse: Decodable {
         let accessToken: String
         let refreshToken: String
@@ -98,6 +106,23 @@ struct LiveAuthService: AuthService {
             method: "POST",
             path: "auth/logout",
             body: RefreshRequest(refreshToken: refreshToken)
+        )
+    }
+
+    func requestPasswordReset(email: String) async throws -> String? {
+        let response: ForgotPasswordResponse = try await api.request(
+            method: "POST",
+            path: "auth/forgot-password",
+            body: EmailRequest(email: email)
+        )
+        return response.resetToken.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    func resetPassword(resetToken: String, newPassword: String) async throws {
+        let _: EmptyResponse = try await api.request(
+            method: "POST",
+            path: "auth/reset-password",
+            body: ResetPasswordRequest(resetToken: resetToken, newPassword: newPassword)
         )
     }
 }

@@ -6,6 +6,10 @@
 import SwiftUI
 
 struct CreatePasswordView: View {
+    var title = "Create a password"
+    var subtitle = "You'll use it to log in next time."
+    var step: (current: Int, total: Int)? = (2, 3)
+    var buttonTitle = "Continue"
     let onClose: () -> Void
     let onNext: (String) -> Void
 
@@ -29,9 +33,9 @@ struct CreatePasswordView: View {
 
     var body: some View {
         AuthScreenContainer(
-            title: "Create a password",
-            subtitle: Text("You'll use it to log in next time."),
-            step: (2, 3),
+            title: title,
+            subtitle: Text(subtitle),
+            step: step,
             onClose: onClose
         ) {
             VStack(alignment: .leading, spacing: 14) {
@@ -66,7 +70,7 @@ struct CreatePasswordView: View {
                 .padding(.leading, 6)
             }
         } footer: {
-            AuthPrimaryButton(title: "Continue", action: submit, isEnabled: isValid)
+            AuthPrimaryButton(title: buttonTitle, action: submit, isEnabled: isValid)
         }
         .task { focus = .password }
     }

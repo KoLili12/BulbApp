@@ -12,9 +12,11 @@ struct Card: Decodable, Hashable, Identifiable {
     let type: CardType
     let intensity: CardIntensity
     let text: String
-    /// Подписанная ссылка на картинку в MinIO, живёт ограниченное время.
+    /// Подписанная ссылка на картинку в объектном хранилище, живёт ограниченное время.
     let mediaURL: URL?
     let createdAt: Date?
+    /// Статус модерации. Приходит только в списке своих карточек, в ленте игры — `nil`.
+    let moderationStatus: ModerationStatus?
 
     /// Карточка ещё на модерации: в игре её видит только автор.
     var isPendingModeration: Bool { intensity == .pending }
@@ -23,7 +25,7 @@ struct Card: Decodable, Hashable, Identifiable {
         case id, type, intensity, text
         // У декодера `convertFromSnakeCase`: `media_url` → `mediaUrl`.
         case mediaURL = "mediaUrl"
-        case createdAt
+        case createdAt, moderationStatus
     }
 
     init(
@@ -32,7 +34,8 @@ struct Card: Decodable, Hashable, Identifiable {
         intensity: CardIntensity = .safe,
         text: String,
         mediaURL: URL? = nil,
-        createdAt: Date? = nil
+        createdAt: Date? = nil,
+        moderationStatus: ModerationStatus? = nil
     ) {
         self.id = id
         self.type = type
@@ -40,6 +43,7 @@ struct Card: Decodable, Hashable, Identifiable {
         self.text = text
         self.mediaURL = mediaURL
         self.createdAt = createdAt
+        self.moderationStatus = moderationStatus
     }
 
     init(from decoder: Decoder) throws {
@@ -51,5 +55,20 @@ struct Card: Decodable, Hashable, Identifiable {
         text = try container.decode(String.self, forKey: .text)
         mediaURL = try container.decodeIfPresent(URL.self, forKey: .mediaURL)
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
+        // Незнакомый статус не должен ронять список — считаем его неизвестным.
+        moderationStatus = try? container.decodeIfPresent(ModerationStatus.self, forKey: .moderationStatus)
     }
+}
+
+/// Статус модерации своей карточки (`moderation_status`).
+/// Карточка создаётся неотправленной: на проверку её отправляет отдельный
+/// запрос `POST /cards/{id}/submit`. Любая правка возвращает карточку в `notRequested`.
+enum ModerationStatus: Int, Decodable, Hashable {
+    case notRequested = 1
+    case pending = 2
+    case approved = 3
+    case rejected = 4
+
+    /// Только неотправленную карточку можно отправить на проверку (иначе 409 `not_submittable`).
+    var canSubmit: Bool { self == .notRequested }
 }

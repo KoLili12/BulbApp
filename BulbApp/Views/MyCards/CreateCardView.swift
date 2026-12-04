@@ -7,20 +7,36 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Новая карточка truth or dare: текст, тип и картинка по желанию.
-/// После публикации карточка уходит на модерацию.
+/// Новая карточка truth or dare или правка своей: текст, тип и картинка по желанию.
+/// После сохранения карточка отправляется на модерацию (`POST /cards/{id}/submit`):
+/// сама по себе она создаётся неотправленной, а любая правка снова сбрасывает статус.
 struct CreateCardView: View {
     let service: TruthOrDareService
-    let onCreated: (Card) -> Void
+    /// Карточка, которую правим; `nil` — создаём новую.
+    var editing: Card?
+    let onSaved: (Card) -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
-    @State private var type: CardType = .truth
+    @State private var text: String
+    @State private var type: CardType
     @State private var photoItem: PhotosPickerItem?
     @State private var image: UIImage?
+    /// Картинка карточки на сервере — показываем, пока её не заменили или не убрали.
+    @State private var remoteImageURL: URL?
     @State private var isPublishing = false
     @State private var errorMessage: String?
     @FocusState private var isTextFocused: Bool
+
+    init(service: TruthOrDareService, editing: Card? = nil, onSaved: @escaping (Card) -> Void) {
+        self.service = service
+        self.editing = editing
+        self.onSaved = onSaved
+        _text = State(initialValue: editing?.text ?? "")
+        _type = State(initialValue: editing?.type ?? .truth)
+        _remoteImageURL = State(initialValue: editing?.mediaURL)
+    }
+
+    private var isEditing: Bool { editing != nil }
 
     private var trimmedText: String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -40,7 +56,9 @@ struct CreateCardView: View {
                 typePicker
                 imagePicker
 
-                Text("Cards are checked by moderators before they show up in other players' games.")
+                Text(isEditing
+                     ? "After saving, the card goes back to moderators for review."
+                     : "Cards are checked by moderators before they show up in other players' games.")
                     .font(.system(size: 14))
                     .foregroundStyle(Color.text.opacity(0.5))
                     .multilineTextAlignment(.center)
@@ -59,7 +77,7 @@ struct CreateCardView: View {
             Task { await loadPhoto(item) }
         }
         .alert(
-            "Couldn't publish the card",
+            isEditing ? "Couldn't save the card" : "Couldn't publish the card",
             isPresented: Binding(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
@@ -73,7 +91,7 @@ struct CreateCardView: View {
     }
 
     private var header: some View {
-        Text("New card")
+        Text(isEditing ? "Edit card" : "New card")
             .figmaSFPro(size: 20, weight: .semibold)
             .foregroundStyle(Color.text)
             .frame(maxWidth: .infinity)
@@ -157,24 +175,17 @@ struct CreateCardView: View {
     @ViewBuilder
     private var imagePicker: some View {
         if let image {
-            Image(uiImage: image)
-                .resizable()
-                .scaledToFill()
-                .frame(height: 220)
-                .frame(maxWidth: .infinity)
-                .clipShape(RoundedRectangle(cornerRadius: 24))
-                .overlay(alignment: .topTrailing) {
-                    Button {
-                        self.image = nil
-                        photoItem = nil
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 26))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, .black.opacity(0.5))
+            imagePreview(Image(uiImage: image).resizable().scaledToFill())
+        } else if let remoteImageURL {
+            imagePreview(
+                AsyncImage(url: remoteImageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        Color.text.opacity(0.06).overlay(ProgressView())
                     }
-                    .padding(10)
                 }
+            )
         } else {
             PhotosPicker(selection: $photoItem, matching: .images) {
                 Label("Add image", systemImage: "photo.badge.plus")
@@ -188,12 +199,32 @@ struct CreateCardView: View {
         }
     }
 
+    private func imagePreview(_ content: some View) -> some View {
+        content
+            .frame(height: 220)
+            .frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    image = nil
+                    remoteImageURL = nil
+                    photoItem = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 26))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.white, .black.opacity(0.5))
+                }
+                .padding(10)
+            }
+    }
+
     private var publishButton: some View {
         Button {
             Task { await publish() }
         } label: {
             ZStack {
-                Text("publish")
+                Text(isEditing ? "save and send" : "publish")
                     .font(.custom("Arial", size: 19).weight(.bold))
                     .opacity(isPublishing ? 0 : 1)
                 if isPublishing {
@@ -235,12 +266,36 @@ struct CreateCardView: View {
 
         do {
             let upload = try image.map(Self.prepareUpload)
-            let card = try await service.createCard(text: trimmedText, type: type, image: upload)
-            onCreated(card)
+            var card: Card
+            if let editing {
+                card = try await saveChanges(to: editing, upload: upload)
+            } else {
+                card = try await service.createCard(text: trimmedText, type: type, image: upload)
+            }
+            // Карточка уже сохранена; если отправка на проверку не прошла (например, пропала сеть),
+            // она останется в списке как «Not sent» с кнопкой повторной отправки.
+            if card.moderationStatus?.canSubmit ?? true {
+                card = (try? await service.submitCard(id: card.id)) ?? card
+            }
+            onSaved(card)
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Отправляет на сервер только то, что изменилось.
+    private func saveChanges(to card: Card, upload: CardImage?) async throws -> Card {
+        var result = card
+        if trimmedText != card.text || type != card.type {
+            result = try await service.updateCard(id: card.id, text: trimmedText, type: type)
+        }
+        if let upload {
+            result = try await service.setCardImage(id: card.id, image: upload)
+        } else if card.mediaURL != nil, remoteImageURL == nil {
+            result = try await service.removeCardImage(id: card.id)
+        }
+        return result
     }
 
     /// Сжимает картинку в JPEG, чтобы уложиться в лимит бэкенда (2 МБ).

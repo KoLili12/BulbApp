@@ -5,7 +5,8 @@
 
 import SwiftUI
 
-/// Свои карточки truth or dare: статус модерации, удаление и создание новых.
+/// Свои карточки truth or dare: статус модерации, отправка на проверку,
+/// правка, удаление и создание новых.
 struct MyCardsView: View {
     let service: TruthOrDareService
 
@@ -16,6 +17,9 @@ struct MyCardsView: View {
     @State private var errorMessage: String?
     @State private var cardToDelete: Card?
     @State private var isCreatePresented = false
+    @State private var cardToEdit: Card?
+    /// Карточки, которые сейчас отправляются на проверку.
+    @State private var submittingIDs: Set<UUID> = []
 
     private let pageSize = 50
 
@@ -37,6 +41,11 @@ struct MyCardsView: View {
             CreateCardView(service: service) { card in
                 cards.insert(card, at: 0)
                 total += 1
+            }
+        }
+        .sheet(item: $cardToEdit) { card in
+            CreateCardView(service: service, editing: card) { updated in
+                replace(updated)
             }
         }
         .confirmationDialog(
@@ -97,7 +106,13 @@ struct MyCardsView: View {
         } else {
             List {
                 ForEach(cards) { card in
-                    MyCardRow(card: card)
+                    MyCardRow(
+                        card: card,
+                        isSubmitting: submittingIDs.contains(card.id),
+                        onSubmit: { Task { await submit(card) } }
+                    )
+                        .contentShape(Rectangle())
+                        .onTapGesture { cardToEdit = card }
                         .listRowInsets(EdgeInsets(top: 8, leading: 30, bottom: 8, trailing: 30))
                         .listRowSeparator(.hidden)
                         .listRowBackground(Color.clear)
@@ -107,8 +122,26 @@ struct MyCardsView: View {
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
+                            Button {
+                                cardToEdit = card
+                            } label: {
+                                Label("Edit", systemImage: "pencil")
+                            }
+                            .tint(.startAccent)
                         }
                         .contextMenu {
+                            Button {
+                                cardToEdit = card
+                            } label: {
+                                Label("Edit", systemImage: "pencil")
+                            }
+                            if card.moderationStatus?.canSubmit == true {
+                                Button {
+                                    Task { await submit(card) }
+                                } label: {
+                                    Label("Send for review", systemImage: "paperplane")
+                                }
+                            }
                             Button(role: .destructive) {
                                 cardToDelete = card
                             } label: {
@@ -204,6 +237,25 @@ struct MyCardsView: View {
         }
     }
 
+    private func submit(_ card: Card) async {
+        guard !submittingIDs.contains(card.id) else { return }
+        submittingIDs.insert(card.id)
+        defer { submittingIDs.remove(card.id) }
+        do {
+            replace(try await service.submitCard(id: card.id))
+        } catch APIError.http(_, "not_submittable", _) {
+            // Статус на сервере уже другой (например, отправили с другого устройства) — обновим список.
+            await reload()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func replace(_ card: Card) {
+        guard let index = cards.firstIndex(where: { $0.id == card.id }) else { return }
+        withAnimation { cards[index] = card }
+    }
+
     private func delete(_ card: Card) async {
         do {
             try await service.deleteCard(id: card.id)
@@ -220,6 +272,8 @@ struct MyCardsView: View {
 /// Строка своей карточки: тип, статус модерации, текст и превью картинки.
 private struct MyCardRow: View {
     let card: Card
+    let isSubmitting: Bool
+    let onSubmit: () -> Void
 
     private let shape = RoundedRectangle(cornerRadius: 24)
 
@@ -228,13 +282,15 @@ private struct MyCardRow: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 6) {
                     CardTypeChip(type: card.type)
-                    ModerationBadge(intensity: card.intensity)
+                    ModerationBadge(card: card)
                 }
 
                 Text(card.text)
                     .figmaSFPro(size: 17, weight: .medium)
                     .foregroundStyle(Color.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
+
+                statusFooter
             }
 
             if let url = card.mediaURL {
@@ -254,6 +310,33 @@ private struct MyCardRow: View {
         .padding(18)
         .background(StartOptionBackground(shape: shape))
     }
+
+    @ViewBuilder
+    private var statusFooter: some View {
+        switch card.moderationStatus {
+        case .notRequested:
+            Button(action: onSubmit) {
+                HStack(spacing: 6) {
+                    if isSubmitting {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "paperplane.fill")
+                    }
+                    Text("Send for review")
+                }
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(Color.startAccent)
+            }
+            .buttonStyle(.plain)
+            .disabled(isSubmitting)
+        case .rejected:
+            Text("Moderators didn't approve this card. Edit it and send it again.")
+                .font(.system(size: 14))
+                .foregroundStyle(Color.text.opacity(0.55))
+        default:
+            EmptyView()
+        }
+    }
 }
 
 /// Цветной ярлык Truth / Dare — цвета как у фона игры.
@@ -270,31 +353,46 @@ struct CardTypeChip: View {
     }
 }
 
-/// Статус модерации: интенсивность карточке выставляет модератор.
+/// Статус модерации. Одобренной карточке модератор выставляет интенсивность —
+/// её и показываем вместо слова «одобрена».
 private struct ModerationBadge: View {
-    let intensity: CardIntensity
+    let card: Card
 
     var body: some View {
         Label(title, systemImage: icon)
             .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(Color.text.opacity(0.6))
+            .foregroundStyle(isRejected ? Color.red.opacity(0.8) : Color.text.opacity(0.6))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
-            .background(Color.text.opacity(0.06), in: Capsule())
+            .background((isRejected ? Color.red : Color.text).opacity(0.08), in: Capsule())
     }
 
+    private var isRejected: Bool { card.moderationStatus == .rejected }
+
     private var title: String {
-        switch intensity {
+        switch card.moderationStatus {
+        case .notRequested: "Not sent"
         case .pending: "On review"
+        case .rejected: "Rejected"
+        case .approved, nil: intensityTitle
+        }
+    }
+
+    private var intensityTitle: String {
+        switch card.intensity {
         case .safe: "Safe"
         case .wild: "Wild"
+        case .pending: card.moderationStatus == .approved ? "Approved" : "On review"
         }
     }
 
     private var icon: String {
-        switch intensity {
+        switch card.moderationStatus {
+        case .notRequested: "paperplane"
         case .pending: "clock"
-        case .safe, .wild: "checkmark.seal"
+        case .rejected: "xmark.octagon"
+        case .approved: "checkmark.seal"
+        case nil: card.intensity == .pending ? "clock" : "checkmark.seal"
         }
     }
 }

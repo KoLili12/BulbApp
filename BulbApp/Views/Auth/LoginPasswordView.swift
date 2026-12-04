@@ -9,6 +9,7 @@ struct LoginPasswordView: View {
     var initialEmail: String = ""
     let onClose: () -> Void
     let onNext: (String, String) -> Void
+    var onForgotPassword: (String) -> Void = { _ in }
 
     @State private var email: String = ""
     @State private var password: String = ""
@@ -55,7 +56,12 @@ struct LoginPasswordView: View {
                 )
             }
         } footer: {
-            AuthPrimaryButton(title: "Log in", action: submit, isEnabled: isValid)
+            VStack(spacing: 18) {
+                AuthPrimaryButton(title: "Log in", action: submit, isEnabled: isValid)
+                AuthLinkRow(prompt: "Forgot your password?", linkTitle: "Reset it") {
+                    onForgotPassword(trimmedEmail)
+                }
+            }
         }
         .onAppear {
             if email.isEmpty { email = initialEmail }

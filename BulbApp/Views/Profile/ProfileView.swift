@@ -16,7 +16,7 @@ struct ProfileView: View {
 
     @State private var isMyCardsPresented = false
     @State private var isAvatarPickerPresented = false
-    @State private var resetPasswordMessage: String?
+    @State private var isResetPasswordPresented = false
 
     init(profileService: ProfileService) {
         _viewModel = StateObject(wrappedValue: ProfileViewModel(profileService: profileService))
@@ -60,17 +60,8 @@ struct ProfileView: View {
         .fullScreenCover(isPresented: $isMyCardsPresented) {
             MyCardsView(service: env.truthOrDareService)
         }
-        .alert(
-            "Reset password",
-            isPresented: Binding(
-                get: { resetPasswordMessage != nil },
-                set: { if !$0 { resetPasswordMessage = nil } }
-            ),
-            presenting: resetPasswordMessage
-        ) { _ in
-            Button("OK", role: .cancel) { resetPasswordMessage = nil }
-        } message: { message in
-            Text(message)
+        .fullScreenCover(isPresented: $isResetPasswordPresented) {
+            AuthFlowView(mode: .resetPassword)
         }
     }
 
@@ -151,7 +142,7 @@ struct ProfileView: View {
             ProfileSettingsRow(
                 systemImage: "key",
                 title: "Reset password",
-                action: { resetPassword() }
+                action: { isResetPasswordPresented = true }
             ),
             ProfileSettingsRow(
                 systemImage: "rectangle.stack",
@@ -185,10 +176,6 @@ struct ProfileView: View {
         .buttonStyle(.plain)
     }
 
-    // TODO: Подключить, когда на бэкенде появится сброс пароля.
-    private func resetPassword() {
-        resetPasswordMessage = "Password reset isn't available yet. It's coming in one of the next updates."
-    }
 }
 
 #Preview {

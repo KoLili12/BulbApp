@@ -74,6 +74,14 @@ protocol TruthOrDareService {
     func createCard(text: String, type: CardType, image: CardImage?) async throws -> Card
     func myCards(limit: Int, offset: Int) async throws -> CardsPage
     func deleteCard(id: UUID) async throws
+    /// Отправляет неотправленную карточку на модерацию.
+    func submitCard(id: UUID) async throws -> Card
+    /// Меняет текст и тип; карточка возвращается в «не отправлена».
+    func updateCard(id: UUID, text: String, type: CardType) async throws -> Card
+    /// Загружает или заменяет картинку; карточка возвращается в «не отправлена».
+    func setCardImage(id: UUID, image: CardImage) async throws -> Card
+    /// Убирает картинку; карточка возвращается в «не отправлена».
+    func removeCardImage(id: UUID) async throws -> Card
 
     // Игра: сервер собирает колоду и отдаёт её порциями
     func startSession(type: CardType?, intensities: [CardIntensity]) async throws -> TruthOrDareBatch
@@ -101,6 +109,15 @@ struct LiveTruthOrDareService: TruthOrDareService {
 
     private struct EventsRequest: Encodable {
         let events: [CardEvent]
+    }
+
+    private struct UpdateCardRequest: Encodable {
+        let text: String
+        let type: CardType
+    }
+
+    private func cardPath(_ id: UUID, _ suffix: String = "") -> String {
+        "tod/cards/\(id.uuidString.lowercased())" + suffix
     }
 
     func createCard(text: String, type: CardType, image: CardImage?) async throws -> Card {
@@ -139,6 +156,31 @@ struct LiveTruthOrDareService: TruthOrDareService {
             path: "tod/cards/\(id.uuidString.lowercased())",
             authorized: true
         )
+    }
+
+    func submitCard(id: UUID) async throws -> Card {
+        try await api.request(method: "POST", path: cardPath(id, "/submit"), authorized: true)
+    }
+
+    func updateCard(id: UUID, text: String, type: CardType) async throws -> Card {
+        try await api.request(
+            method: "PATCH",
+            path: cardPath(id),
+            body: UpdateCardRequest(text: text, type: type),
+            authorized: true
+        )
+    }
+
+    func setCardImage(id: UUID, image: CardImage) async throws -> Card {
+        try await api.uploadMultipart(
+            path: cardPath(id, "/media"),
+            file: MultipartFile(fieldName: "image", fileName: "card", mimeType: image.mimeType, data: image.data),
+            authorized: true
+        )
+    }
+
+    func removeCardImage(id: UUID) async throws -> Card {
+        try await api.request(method: "DELETE", path: cardPath(id, "/media"), authorized: true)
     }
 
     func startSession(type: CardType?, intensities: [CardIntensity]) async throws -> TruthOrDareBatch {
@@ -185,7 +227,28 @@ struct MockTruthOrDareService: TruthOrDareService {
 
     func createCard(text: String, type: CardType, image: CardImage?) async throws -> Card {
         try await Task.sleep(for: artificialDelay)
-        return Card(type: type, intensity: .pending, text: text, createdAt: .now)
+        return Card(type: type, intensity: .pending, text: text, createdAt: .now, moderationStatus: .notRequested)
+    }
+
+    func submitCard(id: UUID) async throws -> Card {
+        try await Task.sleep(for: artificialDelay)
+        let card = Card.mocks.first { $0.id == id } ?? Card.mocks[0]
+        return Card(id: id, type: card.type, intensity: .pending, text: card.text, moderationStatus: .pending)
+    }
+
+    func updateCard(id: UUID, text: String, type: CardType) async throws -> Card {
+        try await Task.sleep(for: artificialDelay)
+        return Card(id: id, type: type, intensity: .pending, text: text, moderationStatus: .notRequested)
+    }
+
+    func setCardImage(id: UUID, image: CardImage) async throws -> Card {
+        try await Task.sleep(for: artificialDelay)
+        return Card(id: id, type: .truth, intensity: .pending, text: "", moderationStatus: .notRequested)
+    }
+
+    func removeCardImage(id: UUID) async throws -> Card {
+        try await Task.sleep(for: artificialDelay)
+        return Card(id: id, type: .truth, intensity: .pending, text: "", moderationStatus: .notRequested)
     }
 
     func myCards(limit: Int, offset: Int) async throws -> CardsPage {
@@ -214,9 +277,11 @@ struct MockTruthOrDareService: TruthOrDareService {
 
 extension Card {
     static let mocks: [Card] = [
-        Card(type: .dare, text: "Dance like trump 30 seconds"),
-        Card(type: .truth, text: "What's a version of yourself you quietly gave up on, and do you actually miss that person or are you relieved they're gone?"),
-        Card(type: .truth, intensity: .pending, text: "Who in this room would you call at 3 a.m. and why?"),
-        Card(type: .dare, intensity: .wild, text: "Talk only in questions for 30 seconds")
+        Card(type: .dare, text: "Dance like trump 30 seconds", moderationStatus: .approved),
+        Card(type: .truth, text: "What's a version of yourself you quietly gave up on, and do you actually miss that person or are you relieved they're gone?", moderationStatus: .approved),
+        Card(type: .truth, intensity: .pending, text: "Who in this room would you call at 3 a.m. and why?", moderationStatus: .pending),
+        Card(type: .dare, intensity: .wild, text: "Talk only in questions for 30 seconds", moderationStatus: .approved),
+        Card(type: .truth, intensity: .pending, text: "What did you google last night?", moderationStatus: .notRequested),
+        Card(type: .dare, intensity: .pending, text: "Send a voice message to your ex", moderationStatus: .rejected)
     ]
 }
