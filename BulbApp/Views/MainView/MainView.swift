@@ -65,7 +65,7 @@ struct MainView: View {
             StartGameView(service: env.truthOrDareService)
         }
         .fullScreenCover(isPresented: $isTestGamePresented) {
-            TestGameView()
+            TestsCatalogView(service: env.testsService)
         }
         .fullScreenCover(isPresented: $isCodeNamesPresented) {
             CodeNamesView()

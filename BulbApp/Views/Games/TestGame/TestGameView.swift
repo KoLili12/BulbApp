@@ -5,15 +5,11 @@
 
 import SwiftUI
 
-/// Игра Tests: утверждение и поле с точками, где игрок отвечает положением стика.
-/// Пока работает на моковых вопросах, без бэкенда.
+/// Экран утверждения: текст, поле с точками и стиком, кнопки «back» / «next».
+/// Ответ — положение стика по горизонтали, от «не согласен» слева до «согласен» справа.
 struct TestGameView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var viewModel: TestGameViewModel
-
-    init(questions: [TestQuestion] = TestQuestion.mocks) {
-        _viewModel = State(initialValue: TestGameViewModel(questions: questions))
-    }
+    @Bindable var viewModel: TestGameViewModel
+    let onExit: () -> Void
 
     /// Размеры из макета (iPhone 15 Pro, 393 × 852).
     private enum Layout {
@@ -23,7 +19,8 @@ struct TestGameView: View {
         static let fieldToButtons: CGFloat = 41
         static let buttonHeight: CGFloat = 52
         static let buttonSpacing: CGFloat = 30
-        static let buttonsHorizontal: CGFloat = 29
+        static let buttonsLeading: CGFloat = 28
+        static let buttonsTrailing: CGFloat = 30
         static let fadeHeight: CGFloat = 124
     }
 
@@ -31,21 +28,23 @@ struct TestGameView: View {
         VStack(spacing: 0) {
             header
 
-            Text(viewModel.current.text)
+            Text(viewModel.current?.text ?? "")
                 .figmaSFPro(size: 24, weight: .semibold)
                 .foregroundStyle(Color.text)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, minHeight: Layout.questionMinHeight, alignment: .bottom)
+                .frame(maxWidth: .infinity, minHeight: Layout.questionMinHeight, alignment: .top)
+                .padding(.horizontal, 20)
                 .padding(.top, Layout.questionTop)
-                .id(viewModel.current.id)
+                .id(viewModel.current?.id)
                 .transition(.opacity)
 
             Spacer(minLength: 16)
 
-            DotJoystickField(offset: $viewModel.currentAnswer)
+            DotJoystickField(offset: $viewModel.currentOffset)
                 .frame(height: Layout.fieldHeight)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewModel.fieldWidth = $0 }
+                .id(viewModel.index)
 
             Spacer()
                 .frame(height: Layout.fieldToButtons)
@@ -58,7 +57,7 @@ struct TestGameView: View {
                 stops: [
                     .init(color: Color.backMain.opacity(0), location: 0),
                     .init(color: Color.backMain.opacity(0.9), location: 0.38),
-                    .init(color: Color.backMain, location: 0.92)
+                    .init(color: Color.backMain, location: 0.93)
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -68,35 +67,37 @@ struct TestGameView: View {
             .allowsHitTesting(false)
         }
         .background(Color.backMain.ignoresSafeArea())
+        .animation(.spring(response: 0.45, dampingFraction: 0.8), value: viewModel.index)
+        .alert(
+            "Couldn't send your answers",
+            isPresented: Binding(
+                get: { viewModel.submitError != nil },
+                set: { if !$0 { viewModel.submitError = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(viewModel.submitError ?? "")
+        }
     }
 
     private var header: some View {
         HStack(alignment: .center) {
-            Button {
-                dismiss()
-            } label: {
-                HStack(spacing: 3) {
-                    Image(systemName: "chevron.backward")
-                    Text("Exit")
-                }
-                .font(.system(size: 16))
-                .foregroundStyle(Color.text.opacity(0.7))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            TestExitButton(action: onExit)
 
             Spacer(minLength: 0)
 
             Text(viewModel.progressText)
-                .font(.system(size: 16, weight: .medium))
+                .figmaSFPro(size: 16, weight: .medium)
                 .foregroundStyle(Color.text)
                 .monospacedDigit()
                 .contentTransition(.numericText())
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 20)
+        .padding(.horizontal, 20)
         .padding(.top, 2)
     }
+
+    private var isSubmitting: Bool { viewModel.phase == .submitting }
 
     private var buttons: some View {
         HStack(spacing: Layout.buttonSpacing) {
@@ -107,34 +108,39 @@ struct TestGameView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.backward")
-                        .font(.system(size: 18, weight: .medium))
                     Text("back")
-                        .font(.system(size: 19, weight: .medium))
                 }
-                .foregroundStyle(Color.text.opacity(0.51))
-                .frame(maxWidth: .infinity)
-                .frame(height: Layout.buttonHeight)
-                .background(buttonBackground(Color(light: .white, dark: .surfaceSelected)))
+                .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(Color.text.opacity(0.51))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Layout.buttonHeight)
+                    .background(buttonBackground(Color(light: .white, dark: .surfaceSelected)))
             }
             .buttonStyle(.plain)
-            .disabled(!viewModel.canGoBack)
+            .disabled(!viewModel.canGoBack || isSubmitting)
             .opacity(viewModel.canGoBack ? 1 : 0.5)
 
             Button {
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) {
-                    if !viewModel.goNext() { dismiss() }
-                }
+                Task { await viewModel.goNext() }
             } label: {
-                Text(viewModel.isLast ? "finish" : "next")
-                    .font(.custom("Arial", size: 19).weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Layout.buttonHeight)
-                    .background(buttonBackground(.startAccent))
+                ZStack {
+                    if isSubmitting {
+                        ProgressView().tint(.white)
+                    } else {
+                        Text(viewModel.isLast ? "finish" : "next")
+                            .font(.custom("Arial", size: 19).weight(.bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: Layout.buttonHeight)
+                .background(buttonBackground(.startAccent))
             }
             .buttonStyle(.plain)
+            .disabled(isSubmitting)
         }
-        .padding(.horizontal, Layout.buttonsHorizontal)
+        .padding(.leading, Layout.buttonsLeading)
+        .padding(.trailing, Layout.buttonsTrailing)
         .padding(.bottom, 4)
         .animation(.easeInOut(duration: 0.2), value: viewModel.canGoBack)
     }
@@ -145,8 +151,4 @@ struct TestGameView: View {
             .shadow(color: .black.opacity(0.15), radius: 7.5, x: 0, y: 4)
             .glossyInnerShadows(Capsule(), depth: 4)
     }
-}
-
-#Preview {
-    TestGameView()
 }

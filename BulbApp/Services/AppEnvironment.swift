@@ -9,11 +9,13 @@ struct AppEnvironment {
     var authService: AuthService
     var profileService: ProfileService
     var truthOrDareService: TruthOrDareService
+    var testsService: TestsService
 
     static let mock = AppEnvironment(
         authService: LiveAuthService(api: APIClient()),
         profileService: MockProfileService(),
-        truthOrDareService: MockTruthOrDareService()
+        truthOrDareService: MockTruthOrDareService(),
+        testsService: MockTestsService()
     )
 
     @MainActor
@@ -23,7 +25,8 @@ struct AppEnvironment {
         return AppEnvironment(
             authService: auth,
             profileService: LiveProfileService(api: api, session: session, auth: auth),
-            truthOrDareService: LiveTruthOrDareService(api: api)
+            truthOrDareService: LiveTruthOrDareService(api: api),
+            testsService: LiveTestsService(api: api)
         )
     }
 }
