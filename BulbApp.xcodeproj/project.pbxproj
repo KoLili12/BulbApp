@@ -265,7 +265,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "BulbApp/Preview\\ Assets BulbApp/Preview\\ Assets/SampleData.geojson";
-				DEVELOPMENT_TEAM = 6N8MKC26PJ;
+				DEVELOPMENT_TEAM = 7SP94LJ4FB;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "BulbApp-Info.plist";
@@ -299,7 +299,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "BulbApp/Preview\\ Assets BulbApp/Preview\\ Assets/SampleData.geojson";
-				DEVELOPMENT_TEAM = 6N8MKC26PJ;
+				DEVELOPMENT_TEAM = 7SP94LJ4FB;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "BulbApp-Info.plist";
