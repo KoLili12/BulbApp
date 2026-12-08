@@ -75,10 +75,14 @@ struct MainHeroCarousel: View {
             TabView(selection: $currentIndex) {
                 ForEach(Array(slides.enumerated()), id: \.element.id) { index, slide in
                     slideView(slide)
+                        .ignoresSafeArea(edges: .top)
                         .tag(index)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            // Страничный TabView отступает от статус-бара, если касается верха экрана, —
+            // картинка должна уходить под статус-бар.
+            .ignoresSafeArea(edges: .top)
 
             HeroPageIndicator(pageCount: slides.count, currentIndex: currentIndex, fill: fill)
                 .padding(.bottom, indicatorBottomInset + bottomOverlap)

@@ -37,19 +37,19 @@ struct MainView: View {
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            ScrollView {
-                VStack(spacing: 0) {
-                    MainHeroCarousel(
-                        slides: MainHeroSlide.all,
-                        bottomOverlap: Layout.sheetCornerRadius
-                    )
-                    .frame(height: Layout.heroHeight + Layout.sheetCornerRadius)
+            // Экран помещается целиком, поэтому без прокрутки.
+            VStack(spacing: 0) {
+                MainHeroCarousel(
+                    slides: MainHeroSlide.all,
+                    bottomOverlap: Layout.sheetCornerRadius
+                )
+                .frame(height: Layout.heroHeight + Layout.sheetCornerRadius)
 
-                    categoriesSheet
-                        .padding(.top, -Layout.sheetCornerRadius)
-                }
+                categoriesSheet
+                    .padding(.top, -Layout.sheetCornerRadius)
+
+                Spacer(minLength: 0)
             }
-            .scrollIndicators(.hidden)
             .ignoresSafeArea(edges: .top)
 
             ProfileAlienButton { isProfilePresented = true }
@@ -126,7 +126,6 @@ struct MainView: View {
         }
         .padding(.horizontal, Layout.horizontalPadding)
         .padding(.top, Layout.horizontalPadding)
-        .padding(.bottom, 60)
         .frame(maxWidth: .infinity)
         .background(
             UnevenRoundedRectangle(
