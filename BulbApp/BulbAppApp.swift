@@ -9,6 +9,7 @@ import SwiftUI
 
 @main
 struct BulbAppApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var session = SessionStore()
 
     var body: some Scene {

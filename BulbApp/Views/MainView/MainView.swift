@@ -13,6 +13,7 @@ struct MainView: View {
     @State private var isProfilePresented = false
     @State private var isTruthOrDarePresented = false
     @State private var isTestGamePresented = false
+    @State private var isCodeNamesPresented = false
     @State private var comingSoonActivity: String?
 
     /// Размеры из макета (iPhone 15 Pro, 393 × 852).
@@ -66,6 +67,9 @@ struct MainView: View {
         .fullScreenCover(isPresented: $isTestGamePresented) {
             TestGameView()
         }
+        .fullScreenCover(isPresented: $isCodeNamesPresented) {
+            CodeNamesView()
+        }
         .alert(
             "Coming soon",
             isPresented: Binding(
@@ -104,7 +108,7 @@ struct MainView: View {
             GameViewButton(
                 title: "CodeNames",
                 image: .rings,
-                action: { showComingSoon("CodeNames") },
+                action: { isCodeNamesPresented = true },
                 imageOffset: .init(width: 28.5, height: 25),
                 imageRotation: 0,
                 imageSize: .init(width: 143, height: 143)
