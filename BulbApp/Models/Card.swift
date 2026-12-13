@@ -12,6 +12,8 @@ struct Card: Decodable, Hashable, Identifiable {
     let type: CardType
     let intensity: CardIntensity
     let text: String
+    /// Длительность в секундах. Ноль отключает таймер.
+    let duration: UInt16
     /// Подписанная ссылка на картинку в объектном хранилище, живёт ограниченное время.
     let mediaURL: URL?
     let createdAt: Date?
@@ -22,7 +24,7 @@ struct Card: Decodable, Hashable, Identifiable {
     var isPendingModeration: Bool { intensity == .pending }
 
     private enum CodingKeys: String, CodingKey {
-        case id, type, intensity, text
+        case id, type, intensity, text, duration
         // У декодера `convertFromSnakeCase`: `media_url` → `mediaUrl`.
         case mediaURL = "mediaUrl"
         case createdAt, moderationStatus
@@ -33,6 +35,7 @@ struct Card: Decodable, Hashable, Identifiable {
         type: CardType,
         intensity: CardIntensity = .safe,
         text: String,
+        duration: UInt16 = 0,
         mediaURL: URL? = nil,
         createdAt: Date? = nil,
         moderationStatus: ModerationStatus? = nil
@@ -41,6 +44,7 @@ struct Card: Decodable, Hashable, Identifiable {
         self.type = type
         self.intensity = intensity
         self.text = text
+        self.duration = duration
         self.mediaURL = mediaURL
         self.createdAt = createdAt
         self.moderationStatus = moderationStatus
@@ -53,6 +57,7 @@ struct Card: Decodable, Hashable, Identifiable {
         // Незнакомое значение считаем «на модерации», чтобы не уронить весь список.
         intensity = (try? container.decode(CardIntensity.self, forKey: .intensity)) ?? .pending
         text = try container.decode(String.self, forKey: .text)
+        duration = try container.decodeIfPresent(UInt16.self, forKey: .duration) ?? 0
         mediaURL = try container.decodeIfPresent(URL.self, forKey: .mediaURL)
         createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt)
         // Незнакомый статус не должен ронять список — считаем его неизвестным.

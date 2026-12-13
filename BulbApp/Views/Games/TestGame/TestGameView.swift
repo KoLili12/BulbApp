@@ -9,6 +9,7 @@ import SwiftUI
 /// Ответ — положение стика по горизонтали, от «не согласен» слева до «согласен» справа.
 struct TestGameView: View {
     @Bindable var viewModel: TestGameViewModel
+    @State private var showsMethodology = false
     let onExit: () -> Void
 
     /// Размеры из макета (iPhone 15 Pro, 393 × 852).
@@ -68,6 +69,24 @@ struct TestGameView: View {
         }
         .background(Color.backMain.ignoresSafeArea())
         .animation(.spring(response: 0.45, dampingFraction: 0.8), value: viewModel.index)
+        .sheet(isPresented: $showsMethodology) {
+            if let method = viewModel.detail?.methodology {
+                NavigationStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if let framework = method.framework { Text(framework).font(.headline) }
+                            if let basis = method.basis { Text(basis) }
+                            if let limitations = method.limitations { Text(limitations) }
+                            TestSourceLinks(sources: method.sources ?? [])
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(24)
+                    }
+                    .navigationTitle("About this test")
+                    .toolbar { Button("Done") { showsMethodology = false } }
+                }
+            }
+        }
         .alert(
             "Couldn't send your answers",
             isPresented: Binding(
@@ -87,6 +106,11 @@ struct TestGameView: View {
 
             Spacer(minLength: 0)
 
+            if viewModel.detail?.methodology != nil {
+                Button { showsMethodology = true } label: {
+                    Image(systemName: "info.circle")
+                }.tint(.startAccent).accessibilityLabel("About this test")
+            }
             Text(viewModel.progressText)
                 .figmaSFPro(size: 16, weight: .medium)
                 .foregroundStyle(Color.text)

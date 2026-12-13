@@ -46,6 +46,11 @@ enum APIError: Error, LocalizedError {
         case "unsupported_media_type": "Only JPEG, PNG and WebP images are supported"
         case "card_not_found": "Card not found"
         case "not_submittable": "This card is already sent for review"
+        case "monthly_limit": "Monthly limit reached"
+        case "generation_in_progress": "Analysis is already in progress"
+        case "generation_limit", "generation_unavailable": "Analysis is temporarily unavailable. Please try again later."
+        case "missing_attempt": "This result is no longer available"
+        case "version_conflict": "This test has changed. Open the updated test to start again."
         case "session_not_found": "The game has expired. Start a new one."
         default: nil
         }
@@ -91,6 +96,7 @@ struct APIClient {
         method: String,
         path: String,
         query: [URLQueryItem] = [],
+        acceptLanguage: String? = nil,
         body: Encodable? = nil,
         authorized: Bool = false,
         as: Response.Type = Response.self
@@ -112,6 +118,7 @@ struct APIClient {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.setBearer(accessToken)
+            if let acceptLanguage { request.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language") }
             request.httpBody = bodyData
             return request
         }

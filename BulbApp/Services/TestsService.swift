@@ -13,26 +13,18 @@ struct TestSummary: Decodable, Identifiable, Hashable {
     let title: String
     let description: String?
     let imageUrl: URL?
-    /// Число утверждений; сервер пока его не присылает — тогда `nil`.
-    let questionCount: Int?
-
-    /// Примерная длительность: ~15 секунд на утверждение, не меньше минуты.
-    /// `nil`, если число утверждений неизвестно.
-    var estimatedMinutes: Int? {
-        guard let questionCount, questionCount > 0 else { return nil }
-        return max(1, Int((Double(questionCount) * 15 / 60).rounded()))
-    }
+    let estimatedMinutes: Int?
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, description, imageUrl, questionCount
+        case id, title, description, imageUrl, estimatedMinutes
     }
 
-    init(id: Int, title: String, description: String? = nil, imageUrl: URL? = nil, questionCount: Int? = nil) {
+    init(id: Int, title: String, description: String? = nil, imageUrl: URL? = nil, estimatedMinutes: Int? = nil) {
         self.id = id
         self.title = title
         self.description = description
         self.imageUrl = imageUrl
-        self.questionCount = questionCount
+        self.estimatedMinutes = estimatedMinutes
     }
 
     init(from decoder: Decoder) throws {
@@ -42,7 +34,7 @@ struct TestSummary: Decodable, Identifiable, Hashable {
         description = try container.decodeIfPresent(String.self, forKey: .description)
         // Битая ссылка на обложку не должна ронять весь каталог.
         imageUrl = (try? container.decodeIfPresent(String.self, forKey: .imageUrl)).flatMap { $0 }.flatMap(URL.init(string:))
-        questionCount = try container.decodeIfPresent(Int.self, forKey: .questionCount)
+        estimatedMinutes = try container.decodeIfPresent(Int.self, forKey: .estimatedMinutes)
     }
 }
 
@@ -55,7 +47,51 @@ struct TestsPage: Decodable {
 struct TestDetail: Decodable, Identifiable, Hashable {
     let id: Int
     let title: String
+    let version: Int
     let questions: [TestQuestion]
+    var methodology: TestMethodology?
+    var education: [TestNote]?
+    var showScales: Bool?
+    var reviewEnabled: Bool?
+}
+
+struct TestSource: Decodable, Hashable, Identifiable {
+    let id: String
+    let title: String
+    let url: String
+}
+
+struct TestMethodology: Decodable, Hashable {
+    let type: String
+    let framework: String?
+    let basis: String?
+    let limitations: String?
+    let sources: [TestSource]?
+}
+
+struct TestNote: Decodable, Hashable, Identifiable {
+    struct Condition: Decodable, Hashable {
+        let question: Int
+        let min: Double?
+        let max: Double?
+    }
+
+    let key: String
+    let placement: String
+    let afterPosition: Int?
+    let when: Condition?
+    let title: String?
+    let text: String
+    let sourceIds: [String]?
+    var id: String { key }
+}
+
+struct TestOutcome: Decodable, Hashable {
+    let type: String
+    let title: String
+    let score: Double?
+    let description: String?
+    let imageUrl: String?
 }
 
 /// Утверждение теста; пользователь отвечает положением стика от −1 до 1.
@@ -73,16 +109,19 @@ struct TestQuestion: Decodable, Identifiable, Hashable {
 
 /// Результат прохождения (`POST /tests/{id}/results`).
 struct TestResult: Decodable, Hashable {
+    let testVersion: Int
+    let locale: String
     let attemptId: Int
     let testId: Int
     let testTitle: String
     let completedAt: Date
     let scores: [TestScore]
 
-    /// Шкала с наибольшим баллом — по ней показываем вывод и разбор.
-    var topScore: TestScore? {
-        scores.max { $0.normalizedScore < $1.normalizedScore }
-    }
+    var result: TestOutcome?
+    var showScales: Bool?
+    var reviewEnabled: Bool?
+    var education: [TestNote]?
+    var sources: [TestSource]?
 }
 
 /// Балл по одной шкале: 0…100, 50 — нейтрально.
@@ -90,11 +129,6 @@ struct TestScore: Decodable, Hashable, Identifiable {
     let key: String
     let title: String
     let normalizedScore: Double
-    /// Заголовок результата, если эта шкала набрала больше всех.
-    let verdict: String?
-    /// Подробный разбор для этой шкалы.
-    let description: String?
-
     var id: String { key }
 }
 
@@ -104,30 +138,98 @@ struct TestAnswer: Encodable, Hashable {
     let value: Double
 }
 
+/// Фиксируем оба параметра до загрузки вопросов. Перевод заголовка может быть запасным.
+struct TestLanguage: Equatable {
+    let locale: String
+    let acceptLanguage: String
+
+    nonisolated init(_ device: Locale = .current) {
+        locale = device.language.languageCode?.identifier == "ru" ? "ru" : "en"
+        acceptLanguage = device.identifier(.bcp47)
+    }
+
+    var query: URLQueryItem { URLQueryItem(name: "locale", value: locale) }
+}
+
+struct TestReview: Decodable {
+    struct Answer: Decodable {
+        let questionId: Int
+        let question: String
+        let agreementHundredths: Int
+    }
+
+    struct Observation: Decodable {
+        let questionId: Int
+        let question: String
+        let agreementHundredths: Int
+        let category: String?
+        let contrast: Answer?
+    }
+
+    let locale: String
+    let summary: String
+    let observations: [Observation]
+}
+
+struct TestUsage: Decodable {
+    struct Allowance: Decodable {
+        let limit: Int
+        let used: Int
+        let reserved: Int
+        let remaining: Int
+    }
+
+    struct Monthly: Decodable {
+        let resetsAt: Date
+        let features: [String: Allowance]
+    }
+
+    let subscribed: Bool
+    let freeMonthly: Monthly?
+    var reviews: Allowance? { freeMonthly?.features["reviews"] }
+}
+
 // MARK: - Service
 
 /// Сервис тестов (`/api/v1/tests`).
 protocol TestsService {
-    func search(query: String, limit: Int, offset: Int) async throws -> TestsPage
-    func test(id: Int) async throws -> TestDetail
-    func submit(testID: Int, answers: [TestAnswer]) async throws -> TestResult
+    func setLanguage(_ language: TestLanguage) async throws
+    func usage() async throws -> TestUsage
+    func review(attemptID: Int, language: TestLanguage) async throws -> TestReview
+    func search(query: String, limit: Int, offset: Int, language: TestLanguage) async throws -> TestsPage
+    func test(id: Int, language: TestLanguage) async throws -> TestDetail
+    func submit(testID: Int, version: Int, language: TestLanguage, answers: [TestAnswer]) async throws -> TestResult
 }
 
 struct LiveTestsService: TestsService {
     let api: APIClient
 
     private struct SubmitRequest: Encodable {
+        let testVersion: Int
         let answers: [TestAnswer]
     }
 
-    /// Язык контента — как у устройства; сервер сам откатится на язык теста.
-    private var localeItem: URLQueryItem {
-        URLQueryItem(name: "locale", value: Locale.current.language.languageCode?.identifier ?? "en")
+    func setLanguage(_ language: TestLanguage) async throws {
+        let _: EmptyResponse = try await api.request(
+            method: "PUT", path: "tests/me/profile/language",
+            body: ["locale": language.locale], authorized: true
+        )
     }
 
-    func search(query: String, limit: Int, offset: Int) async throws -> TestsPage {
+    func usage() async throws -> TestUsage {
+        try await api.request(method: "GET", path: "tests/me/profile", authorized: true)
+    }
+
+    func review(attemptID: Int, language: TestLanguage) async throws -> TestReview {
+        try await api.request(
+            method: "POST", path: "tests/me/results/\(attemptID)/review",
+            query: [language.query], acceptLanguage: language.acceptLanguage, authorized: true
+        )
+    }
+
+    func search(query: String, limit: Int, offset: Int, language: TestLanguage) async throws -> TestsPage {
         var items = [
-            localeItem,
+            language.query,
             URLQueryItem(name: "limit", value: String(limit)),
             URLQueryItem(name: "offset", value: String(offset))
         ]
@@ -135,19 +237,20 @@ struct LiveTestsService: TestsService {
         if !trimmed.isEmpty {
             items.append(URLQueryItem(name: "q", value: String(trimmed.prefix(100))))
         }
-        return try await api.request(method: "GET", path: "tests", query: items)
+        return try await api.request(method: "GET", path: "tests", query: items, acceptLanguage: language.acceptLanguage)
     }
 
-    func test(id: Int) async throws -> TestDetail {
-        try await api.request(method: "GET", path: "tests/\(id)", query: [localeItem])
+    func test(id: Int, language: TestLanguage) async throws -> TestDetail {
+        try await api.request(method: "GET", path: "tests/\(id)", query: [language.query], acceptLanguage: language.acceptLanguage)
     }
 
-    func submit(testID: Int, answers: [TestAnswer]) async throws -> TestResult {
+    func submit(testID: Int, version: Int, language: TestLanguage, answers: [TestAnswer]) async throws -> TestResult {
         try await api.request(
             method: "POST",
             path: "tests/\(testID)/results",
-            query: [localeItem],
-            body: SubmitRequest(answers: answers),
+            query: [language.query],
+            acceptLanguage: language.acceptLanguage,
+            body: SubmitRequest(testVersion: version, answers: answers),
             authorized: true
         )
     }
@@ -155,40 +258,51 @@ struct LiveTestsService: TestsService {
 
 /// Данные для превью и для работы без бэкенда.
 struct MockTestsService: TestsService {
-    static let tests: [TestSummary] = [
-        TestSummary(id: 1, title: "How supportive are you of feminist ideas?", questionCount: 28),
-        TestSummary(id: 2, title: "What's your villain era rating?", questionCount: 48),
-        TestSummary(id: 3, title: "What kind of serial killer would you be?", questionCount: 72),
-        TestSummary(id: 4, title: "How racist and homophobic are you, really?", questionCount: 36)
-    ]
+    func setLanguage(_ language: TestLanguage) async throws {}
 
-    func search(query: String, limit: Int, offset: Int) async throws -> TestsPage {
-        let found = query.isEmpty ? Self.tests : Self.tests.filter { $0.title.localizedCaseInsensitiveContains(query) }
-        return TestsPage(tests: found, total: found.count)
+    func usage() async throws -> TestUsage {
+        TestUsage(subscribed: true, freeMonthly: nil)
     }
 
-    func test(id: Int) async throws -> TestDetail {
+    func review(attemptID: Int, language: TestLanguage) async throws -> TestReview {
+        TestReview(locale: language.locale, summary: "Example analysis", observations: [])
+    }
+
+    static let tests: [TestSummary] = [
+        TestSummary(id: 1, title: "How supportive are you of feminist ideas?", estimatedMinutes: 7),
+        TestSummary(id: 2, title: "What's your villain era rating?", estimatedMinutes: 12),
+        TestSummary(id: 3, title: "What kind of serial killer would you be?", estimatedMinutes: 18),
+        TestSummary(id: 4, title: "How racist and homophobic are you, really?", estimatedMinutes: 9)
+    ]
+
+    func search(query: String, limit: Int, offset: Int, language: TestLanguage) async throws -> TestsPage {
+        let found = query.isEmpty ? Self.tests : Self.tests.filter { $0.title.localizedCaseInsensitiveContains(query) }
+        return TestsPage(tests: Array(found.dropFirst(offset).prefix(limit)), total: found.count)
+    }
+
+    func test(id: Int, language: TestLanguage) async throws -> TestDetail {
         let title = Self.tests.first { $0.id == id }?.title ?? "Test"
-        return TestDetail(id: id, title: title, questions: [
-            TestQuestion(id: 1, text: "Женщины должны вступать в лесбийские отношения, чтобы противостоять патриархату"),
-            TestQuestion(id: 2, text: "Деньги важнее любви"),
-            TestQuestion(id: 3, text: "Ревность — признак настоящих чувств")
+        return TestDetail(id: id, title: title, version: 1, questions: [
+            TestQuestion(id: 1, position: 1, text: "Женщины должны вступать в лесбийские отношения, чтобы противостоять патриархату"),
+            TestQuestion(id: 2, position: 2, text: "Деньги важнее любви"),
+            TestQuestion(id: 3, position: 3, text: "Ревность — признак настоящих чувств")
         ])
     }
 
-    func submit(testID: Int, answers: [TestAnswer]) async throws -> TestResult {
+    func submit(testID: Int, version: Int, language: TestLanguage, answers: [TestAnswer]) async throws -> TestResult {
         TestResult(
-            attemptId: 1,
+            testVersion: version, locale: language.locale, attemptId: 1,
             testId: testID,
             testTitle: Self.tests.first { $0.id == testID }?.title ?? "Test",
             completedAt: Date(),
             scores: [
-                TestScore(key: "conservatism", title: "conservatism", normalizedScore: 8, verdict: "Conservative", description: nil),
-                TestScore(key: "left", title: "left", normalizedScore: 100, verdict: "Pro-feminist", description: "Conservatives, or non-feminists, generally uphold traditional gender roles. They believe men are naturally dominant and should hold positions of power, while women's role is to care for others."),
-                TestScore(key: "radical", title: "radical", normalizedScore: 0, verdict: nil, description: nil),
-                TestScore(key: "cultural", title: "cultural", normalizedScore: 56, verdict: nil, description: "Cultural feminism celebrates qualities seen as feminine."),
-                TestScore(key: "justice", title: "justice", normalizedScore: 25, verdict: nil, description: nil)
-            ]
+                TestScore(key: "conservatism", title: "conservatism", normalizedScore: 8),
+                TestScore(key: "left", title: "left", normalizedScore: 100),
+                TestScore(key: "radical", title: "radical", normalizedScore: 0),
+                TestScore(key: "cultural", title: "cultural", normalizedScore: 56),
+                TestScore(key: "justice", title: "justice", normalizedScore: 25)
+            ],
+            result: TestOutcome(type: "verdict", title: "Pro-feminist", score: nil, description: nil, imageUrl: nil)
         )
     }
 }

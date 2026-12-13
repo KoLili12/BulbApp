@@ -90,7 +90,7 @@ struct TestCardView: View {
     }
 
     /// Плашка «~7 min»: серая полупрозрачная, с иконкой часов.
-    /// Показываем, только если сервер прислал число утверждений.
+    /// Показываем, только если сервер прислал длительность.
     private func duration(minutes: Int) -> some View {
         HStack(spacing: 2) {
             Image(systemName: "clock")

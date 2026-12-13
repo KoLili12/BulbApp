@@ -46,8 +46,7 @@ struct TouchGameView: View {
             anchors.append(GooeyAnchor(rect: rect, cornerRadius: TouchGameHeaderView.cornerRadius))
         }
 
-        let attachmentFrame = context.attachmentFrame
-        if attachmentFrame != .zero, !context.isPhotoExpanded {
+        for attachmentFrame in [context.timerFrame, context.photoFrame] where attachmentFrame != .zero {
             anchors.append(GooeyAnchor(rect: attachmentFrame, cornerRadius: attachmentFrame.height / 2))
         }
 

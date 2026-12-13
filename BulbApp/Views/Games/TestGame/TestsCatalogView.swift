@@ -11,6 +11,7 @@ struct TestsCatalogView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.appEnvironment) private var env
 
+    @Environment(\.locale) private var locale
     @State private var viewModel: TestsCatalogViewModel
     @State private var isSearching = false
     @State private var isProfilePresented = false
@@ -72,13 +73,27 @@ struct TestsCatalogView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .task { await viewModel.load() }
+        .overlay {
+            // Нет сети, 404 или регион — отдельный экран поверх каталога.
+            if let errorKind {
+                ErrorScreenView(kind: errorKind) { Task { await viewModel.load(language: TestLanguage(locale)) } }
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: errorKind)
+        .task(id: [locale.identifier, viewModel.query]) {
+            await viewModel.load(language: TestLanguage(locale), debounce: !viewModel.query.isEmpty)
+        }
         .fullScreenCover(isPresented: $isProfilePresented) {
             ProfileView(profileService: env.profileService)
         }
         .fullScreenCover(item: $selectedTest) { test in
             TestRunView(summary: test, service: env.testsService)
         }
+    }
+
+    private var errorKind: ErrorScreenKind? {
+        if case .failed(_, let kind) = viewModel.state { kind } else { nil }
     }
 
     // MARK: - Header
@@ -110,10 +125,20 @@ struct TestsCatalogView: View {
             count: 2
         )
         ScrollView {
-            LazyVGrid(columns: columns, spacing: Layout.gridSpacing) {
-                ForEach(viewModel.tests) { test in
-                    Button { selectedTest = test } label: { TestCardView(test: test) }
-                        .buttonStyle(TestCardButtonStyle())
+            LazyVStack {
+                LazyVGrid(columns: columns, spacing: Layout.gridSpacing) {
+                    ForEach(viewModel.tests) { test in
+                        Button { selectedTest = test } label: { TestCardView(test: test) }
+                            .buttonStyle(TestCardButtonStyle())
+                    }
+                }
+                if let offset = viewModel.nextOffset {
+                    if let message = viewModel.pageError {
+                        Text(message)
+                        Button("Try again") { Task { await viewModel.loadMore() } }
+                    } else {
+                        ProgressView().task(id: offset) { await viewModel.loadMore() }
+                    }
                 }
             }
             .padding(.top, Layout.gridTop)
@@ -130,13 +155,16 @@ struct TestsCatalogView: View {
         switch viewModel.state {
         case .loading:
             ProgressView()
-        case .failed(let message):
+        case .failed(_, _?):
+            // Показывается отдельным экраном ошибок.
+            EmptyView()
+        case .failed(let message, nil):
             VStack(spacing: 12) {
                 Text(message)
                     .figmaSFPro(size: 15)
                     .foregroundStyle(Color.text.opacity(0.6))
                     .multilineTextAlignment(.center)
-                Button("Try again") { Task { await viewModel.load() } }
+                Button("Try again") { Task { await viewModel.load(language: TestLanguage(locale)) } }
                     .figmaSFPro(size: 16, weight: .semibold)
                     .foregroundStyle(Color.startAccent)
             }

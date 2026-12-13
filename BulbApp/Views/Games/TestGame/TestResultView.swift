@@ -1,47 +1,14 @@
-//
-//  TestResultView.swift
-//  BulbApp
-//
-
 import SwiftUI
 
-/// Результат теста по макету «Result»: название, дата, вывод по главной шкале,
-/// столбики по всем шкалам и подробный разбор (листается, если разборов несколько).
 struct TestResultView: View {
     let result: TestResult
+    let analysis: TestGameViewModel.Analysis
+    let onRetry: () -> Void
     let onExit: () -> Void
     let onRestart: () -> Void
 
-    @State private var analysisPage: String?
-
-    /// Отступы из макета (iPhone 15 Pro: безопасная зона сверху — 59, снизу — 34).
-    private enum Layout {
-        static let horizontalPadding: CGFloat = 30
-        static let headerTop: CGFloat = -1          // «Exit» на 58
-        static let headerToTitle: CGFloat = 18      // заголовок на 95
-        static let titleWidth: CGFloat = 343
-        static let titleToDate: CGFloat = 24
-        static let dateToResult: CGFloat = 18
-        static let resultToVerdict: CGFloat = 6
-        static let verdictToSection: CGFloat = 34
-        static let sectionToCard: CGFloat = 14
-        static let cardToSection: CGFloat = 30
-        static let buttonHeight: CGFloat = 52
-        static let fadeHeight: CGFloat = 162
-    }
-
-    /// Шкалы с разбором — от самой высокой к самой низкой.
-    private var analyses: [TestScore] {
-        result.scores
-            .filter { !($0.description ?? "").isEmpty }
-            .sorted { $0.normalizedScore > $1.normalizedScore }
-    }
-
-    private var verdict: String {
-        guard let top = result.topScore else { return "" }
-        if let verdict = top.verdict, !verdict.isEmpty { return verdict }
-        return top.title
-    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
 
     var body: some View {
         ScrollView {
@@ -51,146 +18,229 @@ struct TestResultView: View {
                     Spacer()
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, Layout.headerTop)
 
                 Text(result.testTitle)
                     .figmaSFPro(size: 28, weight: .bold)
-                    .foregroundStyle(Color.text)
                     .multilineTextAlignment(.center)
-                    .frame(width: Layout.titleWidth)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Layout.headerToTitle)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 16)
 
-                Text(Self.dateText(result.completedAt))
+                Text(result.completedAt.formatted(.dateTime.day().month(.abbreviated)).lowercased())
                     .figmaSFPro(size: 14, weight: .medium)
-                    .foregroundStyle(Color.text.opacity(0.75))
-                    .padding(.top, Layout.titleToDate)
+                    .opacity(0.75)
+                    .padding(.top, 24)
 
-                sectionTitle("Result")
-                    .padding(.top, Layout.dateToResult)
-
-                Text(verdict)
-                    .font(.resultVerdict(size: 32))
-                    .foregroundStyle(Color.startAccent)
-                    .shadow(color: .black, radius: 0, x: 1, y: 0)
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(2)
-                    .padding(.horizontal, Layout.horizontalPadding)
-                    .padding(.top, Layout.resultToVerdict)
-
-                sectionTitle("Profile by scale")
-                    .padding(.top, Layout.verdictToSection)
-
-                TestScaleChart(scores: result.scores)
-                    .padding(.horizontal, Layout.horizontalPadding)
-                    .padding(.top, Layout.sectionToCard)
-
-                if !analyses.isEmpty {
-                    sectionTitle("Detailed analysis")
-                        .padding(.top, Layout.cardToSection)
-
-                    analysisPager
-                        .padding(.top, Layout.sectionToCard)
+                VStack(spacing: 30) {
+                    if let outcome = result.result {
+                        headline(outcome)
+                    }
+                    if result.showScales != false && !result.scores.isEmpty {
+                        TestScaleChart(scores: result.scores, revealed: revealed)
+                    }
+                    if analysis != .hidden {
+                        VStack(spacing: 14) {
+                            Text("AI-detailed analysis")
+                                .figmaSFPro(size: 16, weight: .semibold)
+                            analysisContent
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 22)
+                                .padding(.vertical, 20)
+                                .background(TestResultCardBackground(depth: 2))
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: analysis)
+                        }
+                    }
+                    ForEach(result.education ?? []) { note in
+                        TestNoteCard(note: note, sources: result.sources ?? [])
+                    }
                 }
+                .padding(.horizontal, 30)
+                .padding(.top, 26)
             }
-            // Место под кнопку и дымку, чтобы конец разбора можно было дочитать.
-            .padding(.bottom, Layout.fadeHeight)
+            .padding(.bottom, 122)
         }
+        .foregroundStyle(Color.text)
         .scrollIndicators(.hidden)
         .background(Color.backMain.ignoresSafeArea())
-        .overlay(alignment: .bottom) { bottomBar }
+        .overlay(alignment: .bottom) {
+            TestActionButton(title: "retake", action: onRestart)
+                .padding(.horizontal, 30)
+                .padding(.bottom, 4)
+                .background(alignment: .bottom) {
+                    LinearGradient(colors: [.backMain.opacity(0), .backMain.opacity(0.96), .backMain],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 124)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                }
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.8)) { revealed = true }
+        }
     }
 
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text)
-            .figmaSFPro(size: 16, weight: .semibold)
-            .foregroundStyle(Color.text)
-    }
-
-    // MARK: - Analysis
-
-    private var analysisPager: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: Layout.horizontalPadding) {
-                ForEach(analyses) { score in
-                    TestAnalysisCard(text: score.description ?? "")
-                        // Ширина уже за вычетом contentMargins.
-                        .containerRelativeFrame(.horizontal)
-                        .id(score.key)
+    private func headline(_ outcome: TestOutcome) -> some View {
+        VStack(spacing: 10) {
+            if let raw = outcome.imageUrl, let url = URL(string: raw) {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit().frame(maxHeight: 190)
+                            .clipShape(RoundedRectangle(cornerRadius: 24))
+                    }
                 }
             }
-            .scrollTargetLayout()
-        }
-        .contentMargins(.horizontal, Layout.horizontalPadding, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $analysisPage)
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-    }
-
-    // MARK: - Bottom
-
-    private var bottomBar: some View {
-        VStack(spacing: 11) {
-            if analyses.count > 1 {
-                TestPageDots(
-                    count: analyses.count,
-                    current: analyses.firstIndex { $0.key == analysisPage } ?? 0
-                )
+            if outcome.type == "numeric", let score = outcome.score {
+                TestGauge(score: score, revealed: revealed)
+                Text(outcome.title).figmaSFPro(size: 13, weight: .medium)
+            } else {
+                Text(outcome.title)
+                    .font(.resultVerdict(size: 34))
+                    .foregroundStyle(Color.startAccent)
+                    .minimumScaleFactor(0.65)
+                    .padding(.vertical, 14)
             }
-
-            Button(action: onRestart) {
-                Text("start again")
-                    .font(.custom("Arial", size: 19).weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: Layout.buttonHeight)
-                    .background {
-                        Capsule()
-                            .fill(Color.startAccent)
-                            .shadow(color: .black.opacity(0.15), radius: 7.5, x: 0, y: 4)
-                            .glossyInnerShadows(Capsule(), depth: 4)
-                    }
+            if let description = outcome.description, !description.isEmpty {
+                Text(description).font(.body).foregroundStyle(Color.text.opacity(0.75))
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, Layout.horizontalPadding)
-            .padding(.bottom, 4)
         }
-        .frame(maxWidth: .infinity)
-        .background(alignment: .bottom) {
-            LinearGradient(
-                stops: [
-                    .init(color: Color.backMain.opacity(0), location: 0),
-                    .init(color: Color.backMain.opacity(0.9), location: 0.38),
-                    .init(color: Color.backMain, location: 0.93)
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: Layout.fadeHeight)
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
-        }
+        .multilineTextAlignment(.center)
     }
 
-    /// «8 dec»: день и месяц коротко, строчными.
-    static func dateText(_ date: Date) -> String {
-        dateFormatter.string(from: date).lowercased()
+    @ViewBuilder private var analysisContent: some View {
+        switch analysis {
+        case .hidden:
+            EmptyView()
+        case .loading:
+            AnalysisWave()
+        case .ready(let summary):
+            Text(summary)
+                .figmaSFPro(size: 16, weight: .medium)
+                .foregroundStyle(Color.text.opacity(0.72))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        case .failed(let message, let retry):
+            VStack(alignment: .leading, spacing: 12) {
+                Text(message).font(.subheadline)
+                if retry {
+                    Button("Try again", action: onRetry)
+                        .foregroundStyle(Color.startAccent).bold()
+                }
+            }
+        }
     }
-
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "d MMM"
-        return formatter
-    }()
 }
 
-// MARK: - Components
+struct AnalysisWave: View {
+    var message = "Analyzing your answers…"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-/// Серая карточка с объёмом из макета (`TouchCard`): радиус 32, фон #F7F7F7.
-private struct TestResultCardBackground: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { time in
+                Canvas { context, size in
+                    let t = reduceMotion ? 0 : time.date.timeIntervalSinceReferenceDate * 4
+                    for i in 0..<19 {
+                        let phase = Double(i) * 0.48 - t
+                        let pulse = (cos(phase) + 1) / 2
+                        let radius = 2 + pulse * 2
+                        let x = size.width / 2 + CGFloat(i - 9) * 10
+                        let y = size.height / 2 + sin(phase) * 9
+                        let dot = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
+                        context.fill(Path(ellipseIn: dot), with: .color(.startAccent.opacity(0.32 + pulse * 0.68)))
+                    }
+                }
+                .frame(height: 32)
+            }.accessibilityHidden(true)
+            Text(message)
+                .figmaSFPro(size: 15, weight: .medium)
+                .foregroundStyle(Color.text.opacity(0.65))
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct TestGauge: View {
+    let score: Double
+    let revealed: Bool
+
+    var body: some View {
+        let arc = Circle().trim(from: 0.5, to: 1)
+        let style = StrokeStyle(lineWidth: 13, lineCap: .round)
+        ZStack(alignment: .top) {
+            arc.stroke(Color.text.opacity(0.1), style: style)
+            Circle().trim(from: 0.5, to: 0.5 + (revealed ? min(100, max(0, score)) / 200 : 0))
+                .stroke(Color.startAccent, style: style)
+                .opacity(score > 0 ? 1 : 0)
+        }
+        .frame(width: 142, height: 142)
+        .frame(height: 74, alignment: .top)
+        .padding(7)
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0.68),
+                                     .init(color: .clear, location: 1)],
+                             startPoint: .top, endPoint: .bottom))
+        .overlay(alignment: .bottom) {
+            Text("\(Int(score.rounded()))")
+                .font(.resultVerdict(size: 36))
+                .foregroundStyle(Color.startAccent)
+                .padding(.bottom, 4)
+        }
+    }
+}
+
+struct TestScaleChart: View {
+    let scores: [TestScore]
+    let revealed: Bool
+    private static let palette = ["BDE0FE", "CDB4DB", "CCD5AE", "D4A373", "FFD670",
+                                  "FFAFCC", "A2D2FF", "B5E48C", "F4A261", "90E0EF"].map { Color(hex: $0) }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            ForEach(Array(scores.enumerated()), id: \.element.id) { index, score in
+                let value = min(100, max(0, score.normalizedScore))
+                VStack(spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(score.title).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Text("\(Int(value.rounded()))").monospacedDigit()
+                    }
+                    .figmaSFPro(size: 13, weight: .medium)
+                    GeometryReader { proxy in
+                        Capsule().fill(Color.text.opacity(0.09))
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(Self.palette[index % Self.palette.count])
+                                    .frame(width: revealed ? proxy.size.width * value / 100 : 0)
+                            }
+                    }.frame(height: 12)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(20)
+        .background(TestResultCardBackground())
+    }
+}
+
+struct TestActionButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.custom("Arial", size: 19).weight(.bold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background {
+                    Capsule().fill(Color.startAccent)
+                        .shadow(color: .black.opacity(0.15), radius: 7.5, y: 4)
+                        .glossyInnerShadows(Capsule(), depth: 4)
+                }
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct TestResultCardBackground: View {
     var depth: CGFloat = 3
 
     var body: some View {
@@ -207,176 +257,6 @@ private struct TestResultCardBackground: View {
     }
 }
 
-/// Карточка подробного разбора: SF Pro Medium 16 с прозрачностью 0.7.
-private struct TestAnalysisCard: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .figmaSFPro(size: 16, weight: .medium)
-            .foregroundStyle(Color.text.opacity(0.7))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 20)
-            .padding(.bottom, 20)
-            .padding(.leading, 24)
-            .padding(.trailing, 15)
-            .background(TestResultCardBackground(depth: 2))
-    }
-}
-
-/// Столбики по шкалам и легенда, как «Profile by scale» в макете.
-struct TestScaleChart: View {
-    let scores: [TestScore]
-
-    /// Пастельная палитра из макета; если шкал больше пяти — продолжаем похожими цветами.
-    static let palette: [Color] = [
-        "CDB4DB", "BDE0FE", "CCD5AE", "D4A373", "FFD670",
-        "FFAFCC", "A2D2FF", "B5E48C", "F4A261", "90E0EF",
-        "E9C46A", "C8B6FF", "FFC8DD", "A7C957", "E5989B", "9AD1D4"
-    ].map { Color(hex: $0) }
-
-    /// Размеры из макета: карточка 333 × 256, столбик 24 × (5 + балл).
-    private enum Layout {
-        static let topPadding: CGFloat = 30
-        static let sidePadding: CGFloat = 30
-        static let barCenterInset: CGFloat = 42
-        static let barWidth: CGFloat = 24
-        static let maxBarHeight: CGFloat = 105
-        static let minBarHeight: CGFloat = 5
-        static let valueToBar: CGFloat = 4
-        static let chartToLegend: CGFloat = 26
-        static let bottomPadding: CGFloat = 30
-        static let legendLeading: CGFloat = 31
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Layout.chartToLegend) {
-            bars
-                .frame(height: 17 + Layout.valueToBar + Layout.maxBarHeight)
-
-            TestLegendLayout(horizontalSpacing: 20, verticalSpacing: 12) {
-                ForEach(Array(scores.enumerated()), id: \.element.id) { index, score in
-                    HStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(color(at: index))
-                            .frame(width: 12, height: 12)
-                        Text(score.title)
-                            .figmaSFPro(size: 13, weight: .medium)
-                            .foregroundStyle(Color.text)
-                            .lineLimit(1)
-                    }
-                }
-            }
-            .padding(.horizontal, Layout.legendLeading - Layout.sidePadding)
-        }
-        .padding(.top, Layout.topPadding)
-        .padding(.bottom, Layout.bottomPadding)
-        .padding(.horizontal, Layout.sidePadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(TestResultCardBackground())
-        .accessibilityElement(children: .combine)
-    }
-
-    private func color(at index: Int) -> Color {
-        Self.palette[index % Self.palette.count]
-    }
-
-    private var bars: some View {
-        GeometryReader { proxy in
-            // Центры столбиков: первый — в 42 от края карточки, последний — в 42 от другого.
-            let inset = Layout.barCenterInset - Layout.sidePadding
-            let span = proxy.size.width - inset * 2
-            let step = scores.count > 1 ? span / CGFloat(scores.count - 1) : 0
-            let barWidth = min(Layout.barWidth, scores.count > 1 ? step * 0.8 : Layout.barWidth)
-
-            ForEach(Array(scores.enumerated()), id: \.element.id) { index, score in
-                let value = min(max(score.normalizedScore, 0), 100)
-                let height = Layout.minBarHeight + (Layout.maxBarHeight - Layout.minBarHeight) * value / 100
-                let centerX = scores.count > 1 ? inset + step * CGFloat(index) : proxy.size.width / 2
-
-                VStack(spacing: Layout.valueToBar) {
-                    Text("\(Int(value.rounded()))")
-                        .figmaSFPro(size: 14, weight: .semibold)
-                        .foregroundStyle(Color.text)
-                        .fixedSize()
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(color(at: index))
-                        .frame(width: barWidth, height: height)
-                }
-                .frame(width: max(barWidth, 30))
-                .position(x: centerX, y: proxy.size.height - (height + Layout.valueToBar + 17) / 2)
-            }
-        }
-    }
-}
-
-/// Легенда в строку с переносом: элементы идут слева направо и переходят на новую строку.
-private struct TestLegendLayout: Layout {
-    var horizontalSpacing: CGFloat
-    var verticalSpacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
-        let height = rows.reduce(0) { $0 + $1.height } + verticalSpacing * CGFloat(max(rows.count - 1, 0))
-        let width = rows.map(\.width).max() ?? 0
-        return CGSize(width: proposal.width ?? width, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for row in arrange(width: bounds.width, subviews: subviews) {
-            var x = bounds.minX
-            for index in row.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
-                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: .unspecified)
-                x += size.width + horizontalSpacing
-            }
-            y += row.height + verticalSpacing
-        }
-    }
-
-    private struct Row {
-        var indices: [Int] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
-        var rows: [Row] = []
-        var row = Row()
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            let needed = row.indices.isEmpty ? size.width : row.width + horizontalSpacing + size.width
-            if needed > width, !row.indices.isEmpty {
-                rows.append(row)
-                row = Row()
-            }
-            row.width = row.indices.isEmpty ? size.width : row.width + horizontalSpacing + size.width
-            row.height = max(row.height, size.height)
-            row.indices.append(index)
-        }
-        if !row.indices.isEmpty { rows.append(row) }
-        return rows
-    }
-}
-
-/// Точки страниц разбора: текущая — вытянутая плашка 19 × 7, остальные — точки 7 pt.
-private struct TestPageDots: View {
-    let count: Int
-    let current: Int
-
-    var body: some View {
-        HStack(spacing: 3) {
-            ForEach(0..<count, id: \.self) { index in
-                Capsule()
-                    .fill(Color.black.opacity(0.4))
-                    .frame(width: index == current ? 19 : 7, height: 7)
-            }
-        }
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: current)
-    }
-}
-
 extension Font {
     /// Шрифт вывода в результате. В макете это Benzin-Medium — пока файла шрифта
     /// нет в проекте, подставляем широкий системный.
@@ -387,22 +267,33 @@ extension Font {
     }
 }
 
-#Preview {
-    TestResultView(
-        result: TestResult(
-            attemptId: 1,
-            testId: 1,
-            testTitle: "How supportive are you of feminist ideas?",
-            completedAt: Date(),
-            scores: [
-                TestScore(key: "conservatism", title: "conservatism", normalizedScore: 8, verdict: nil, description: "Conservatives, or non-feminists, generally uphold traditional gender roles."),
-                TestScore(key: "left", title: "left", normalizedScore: 100, verdict: "Pro-feminist", description: "Left feminism links gender inequality to economic structures."),
-                TestScore(key: "radical", title: "radical", normalizedScore: 0, verdict: nil, description: nil),
-                TestScore(key: "cultural", title: "cultural", normalizedScore: 56, verdict: nil, description: nil),
-                TestScore(key: "justice", title: "justice", normalizedScore: 25, verdict: nil, description: nil)
-            ]
-        ),
-        onExit: {},
-        onRestart: {}
+#if DEBUG
+private func sampleResult(numeric: Bool) -> TestResult {
+    let labels = ["Безопасность социальной среды", "Осознанность в безопасности",
+                  "Ассертивность", "Вера в справедливый мир", "Склонность к виктимблеймингу"]
+    let scores = zip(labels, [65.0, 72, 46, 68, 32]).map {
+        TestScore(key: $0.0, title: $0.0, normalizedScore: $0.1)
+    }
+    let outcome = TestOutcome(
+        type: numeric ? "numeric" : "verdict",
+        title: numeric ? "восприятие безопасности" : "Pro-feminist",
+        score: numeric ? 62 : nil, description: nil, imageUrl: nil
+    )
+    return TestResult(
+        testVersion: 1, locale: "en", attemptId: 1, testId: 1,
+        testTitle: numeric ? "The Victim Mindset" : "How supportive are you of feminist ideas?",
+        completedAt: Date(), scores: scores, result: outcome
     )
 }
+
+#Preview("Numeric") {
+    TestResultView(result: sampleResult(numeric: true), analysis: .loading,
+                   onRetry: {}, onExit: {}, onRestart: {})
+}
+
+#Preview("Verdict") {
+    TestResultView(result: sampleResult(numeric: false),
+                   analysis: .ready("Your answers suggest you value equal access to education and work."),
+                   onRetry: {}, onExit: {}, onRestart: {})
+}
+#endif

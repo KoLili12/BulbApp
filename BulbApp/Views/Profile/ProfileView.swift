@@ -14,6 +14,8 @@ struct ProfileView: View {
     @ObservedObject private var avatarStore = AvatarStore.shared
     @ObservedObject private var themeStore = ThemeStore.shared
 
+    @Environment(\.locale) private var locale
+    @State private var isPsychologicalProfilePresented = false
     @State private var isMyCardsPresented = false
     @State private var isAvatarPickerPresented = false
     @State private var isResetPasswordPresented = false
@@ -57,6 +59,9 @@ struct ProfileView: View {
         .task {
             await viewModel.load()
         }
+        .fullScreenCover(isPresented: $isPsychologicalProfilePresented) {
+            PsychologicalProfileView(service: env.profileService)
+        }
         .fullScreenCover(isPresented: $isMyCardsPresented) {
             MyCardsView(service: env.truthOrDareService)
         }
@@ -70,14 +75,17 @@ struct ProfileView: View {
             header
                 .padding(.top, 30)
 
-            avatarSection
+            ScrollView {
+                VStack(spacing: 34) {
+                    avatarSection
+                    ProfileSettingsCard(rows: settingsRows)
+                        .padding(.horizontal, Layout.horizontalPadding)
+                }
                 .padding(.top, 26)
-
-            ProfileSettingsCard(rows: settingsRows)
-                .padding(.horizontal, Layout.horizontalPadding)
-                .padding(.top, 34)
-
-            Spacer(minLength: 24)
+                .padding(.bottom, 12)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
 
             logoutButton
                 .padding(.bottom, 28)
@@ -143,6 +151,11 @@ struct ProfileView: View {
                 systemImage: "key",
                 title: "Reset password",
                 action: { isResetPasswordPresented = true }
+            ),
+            ProfileSettingsRow(
+                systemImage: "brain.head.profile",
+                title: TestLanguage(locale).locale == "ru" ? "Психологический профиль" : "Psychological profile",
+                action: { isPsychologicalProfilePresented = true }
             ),
             ProfileSettingsRow(
                 systemImage: "rectangle.stack",

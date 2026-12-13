@@ -10,6 +10,9 @@ import SwiftUI
 struct MainView: View {
     @Environment(\.appEnvironment) private var env
 
+    @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var syncedLanguage: TestLanguage?
     @State private var isProfilePresented = false
     @State private var isTruthOrDarePresented = false
     @State private var isTestGamePresented = false
@@ -58,6 +61,17 @@ struct MainView: View {
         }
         .ignoresSafeArea(edges: .top)
         .background(Color.backMain)
+        .task(id: scenePhase == .active ? TestLanguage(locale) : nil) {
+            let language = TestLanguage(locale)
+            guard scenePhase == .active, syncedLanguage != language else { return }
+            // При сбое повторим при следующей активации, не блокируя меню игр.
+            do {
+                try await env.testsService.setLanguage(language)
+                syncedLanguage = language
+            } catch {
+                syncedLanguage = nil
+            }
+        }
         .fullScreenCover(isPresented: $isProfilePresented) {
             ProfileView(profileService: env.profileService)
         }

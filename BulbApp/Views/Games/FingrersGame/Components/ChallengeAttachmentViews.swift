@@ -25,8 +25,11 @@ struct ChallengeTimerButton: View {
 
     private var isRunning: Bool { countdown != nil }
 
-    private var formattedTime: String {
-        String(format: "%d:%02d", remaining / 60, remaining % 60)
+    static func timeLabel(_ seconds: Int) -> String {
+        if seconds >= 3600 {
+            return String(format: "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+        }
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 
     var body: some View {
@@ -34,7 +37,7 @@ struct ChallengeTimerButton: View {
             HStack(spacing: 8) {
                 Image(systemName: isRunning ? "stop.fill" : "play.fill")
                     .contentTransition(.symbolEffect(.replace))
-                Text(formattedTime)
+                Text(Self.timeLabel(remaining))
                     .monospacedDigit()
                     .contentTransition(.numericText(countsDown: true))
             }
@@ -45,7 +48,7 @@ struct ChallengeTimerButton: View {
             .touchGameSurface(Capsule(), palette: palette)
         }
         .buttonStyle(.plain)
-        .onDisappear { countdown?.cancel() }
+        .onDisappear { reset() }
     }
 
     private func toggle() {
@@ -57,11 +60,15 @@ struct ChallengeTimerButton: View {
     }
 
     private func start() {
+        let clock = ContinuousClock()
+        let started = clock.now
         countdown = Task {
             while remaining > 0 {
-                try? await Task.sleep(for: .seconds(1))
+                let nextTick = started.advanced(by: .seconds(duration - remaining + 1))
+                do { try await clock.sleep(until: nextTick) } catch { return }
                 guard !Task.isCancelled else { return }
-                withAnimation { remaining -= 1 }
+                let elapsed = Int(started.duration(to: clock.now).components.seconds)
+                withAnimation { remaining = max(0, duration - elapsed) }
             }
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
             reset()

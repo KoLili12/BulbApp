@@ -290,6 +290,11 @@ private struct MyCardRow: View {
                     .foregroundStyle(Color.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
+                if card.duration > 0 {
+                    Label(ChallengeTimerButton.timeLabel(Int(card.duration)), systemImage: "timer")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(Color.text.opacity(0.65))
+                }
                 statusFooter
             }
 

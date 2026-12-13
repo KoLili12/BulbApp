@@ -7,7 +7,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Новая карточка truth or dare или правка своей: текст, тип и картинка по желанию.
+/// Новая карточка truth or dare или правка своей: текст, тип, таймер и картинка по желанию.
 /// После сохранения карточка отправляется на модерацию (`POST /cards/{id}/submit`):
 /// сама по себе она создаётся неотправленной, а любая правка снова сбрасывает статус.
 struct CreateCardView: View {
@@ -19,6 +19,8 @@ struct CreateCardView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
     @State private var type: CardType
+    @State private var timerEnabled: Bool
+    @State private var seconds: String
     @State private var photoItem: PhotosPickerItem?
     @State private var image: UIImage?
     /// Картинка карточки на сервере — показываем, пока её не заменили или не убрали.
@@ -33,6 +35,9 @@ struct CreateCardView: View {
         self.onSaved = onSaved
         _text = State(initialValue: editing?.text ?? "")
         _type = State(initialValue: editing?.type ?? .truth)
+        let duration = editing?.duration ?? 30
+        _timerEnabled = State(initialValue: duration > 0)
+        _seconds = State(initialValue: duration > 0 ? String(duration) : "30")
         _remoteImageURL = State(initialValue: editing?.mediaURL)
     }
 
@@ -42,8 +47,14 @@ struct CreateCardView: View {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var duration: UInt16? {
+        guard timerEnabled else { return 0 }
+        guard let value = UInt16(seconds), value > 0 else { return nil }
+        return value
+    }
+
     private var canPublish: Bool {
-        CardLimits.textLength.contains(trimmedText.count) && !isPublishing
+        CardLimits.textLength.contains(trimmedText.count) && duration != nil && !isPublishing
     }
 
     var body: some View {
@@ -54,6 +65,7 @@ struct CreateCardView: View {
 
                 textEditor
                 typePicker
+                timerPicker
                 imagePicker
 
                 Text(isEditing
@@ -172,6 +184,38 @@ struct CreateCardView: View {
         }
     }
 
+    private var timerPicker: some View {
+        VStack(spacing: 12) {
+            Toggle(isOn: $timerEnabled) {
+                Label("Timer", systemImage: "timer")
+                    .figmaSFPro(size: 18, weight: .medium)
+            }
+            .tint(.startAccent)
+            if timerEnabled {
+                HStack {
+                    Text("Seconds")
+                    Spacer()
+                    TextField("1–65535", text: $seconds)
+                        .accessibilityLabel("Timer in seconds")
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.trailing)
+                        .monospacedDigit()
+                        .frame(width: 100)
+                        .padding(8)
+                        .background(Color.text.opacity(0.06), in: Capsule())
+                }
+                if duration == nil {
+                    Text("Enter a whole number from 1 to 65,535.")
+                        .font(.footnote).foregroundStyle(.red)
+                }
+            }
+        }
+        .foregroundStyle(Color.text)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 15)
+        .background(StartOptionBackground(shape: RoundedRectangle(cornerRadius: 30)))
+    }
+
     @ViewBuilder
     private var imagePicker: some View {
         if let image {
@@ -260,7 +304,7 @@ struct CreateCardView: View {
     }
 
     private func publish() async {
-        guard canPublish else { return }
+        guard canPublish, let duration else { return }
         isPublishing = true
         defer { isPublishing = false }
 
@@ -268,9 +312,9 @@ struct CreateCardView: View {
             let upload = try image.map(Self.prepareUpload)
             var card: Card
             if let editing {
-                card = try await saveChanges(to: editing, upload: upload)
+                card = try await saveChanges(to: editing, duration: duration, upload: upload)
             } else {
-                card = try await service.createCard(text: trimmedText, type: type, image: upload)
+                card = try await service.createCard(text: trimmedText, type: type, duration: duration, image: upload)
             }
             // Карточка уже сохранена; если отправка на проверку не прошла (например, пропала сеть),
             // она останется в списке как «Not sent» с кнопкой повторной отправки.
@@ -285,10 +329,10 @@ struct CreateCardView: View {
     }
 
     /// Отправляет на сервер только то, что изменилось.
-    private func saveChanges(to card: Card, upload: CardImage?) async throws -> Card {
+    private func saveChanges(to card: Card, duration: UInt16, upload: CardImage?) async throws -> Card {
         var result = card
-        if trimmedText != card.text || type != card.type {
-            result = try await service.updateCard(id: card.id, text: trimmedText, type: type)
+        if trimmedText != card.text || type != card.type || duration != card.duration {
+            result = try await service.updateCard(id: card.id, text: trimmedText, type: type, duration: duration)
         }
         if let upload {
             result = try await service.setCardImage(id: card.id, image: upload)

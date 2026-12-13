@@ -71,13 +71,13 @@ struct CardImage {
 /// Сервис truth-or-dare (`/api/v1/tod`).
 protocol TruthOrDareService {
     // Свои карточки
-    func createCard(text: String, type: CardType, image: CardImage?) async throws -> Card
+    func createCard(text: String, type: CardType, duration: UInt16, image: CardImage?) async throws -> Card
     func myCards(limit: Int, offset: Int) async throws -> CardsPage
     func deleteCard(id: UUID) async throws
     /// Отправляет неотправленную карточку на модерацию.
     func submitCard(id: UUID) async throws -> Card
-    /// Меняет текст и тип; карточка возвращается в «не отправлена».
-    func updateCard(id: UUID, text: String, type: CardType) async throws -> Card
+    /// Меняет текст, тип и длительность; карточка возвращается в «не отправлена».
+    func updateCard(id: UUID, text: String, type: CardType, duration: UInt16) async throws -> Card
     /// Загружает или заменяет картинку; карточка возвращается в «не отправлена».
     func setCardImage(id: UUID, image: CardImage) async throws -> Card
     /// Убирает картинку; карточка возвращается в «не отправлена».
@@ -114,13 +114,14 @@ struct LiveTruthOrDareService: TruthOrDareService {
     private struct UpdateCardRequest: Encodable {
         let text: String
         let type: CardType
+        let duration: UInt16
     }
 
     private func cardPath(_ id: UUID, _ suffix: String = "") -> String {
         "tod/cards/\(id.uuidString.lowercased())" + suffix
     }
 
-    func createCard(text: String, type: CardType, image: CardImage?) async throws -> Card {
+    func createCard(text: String, type: CardType, duration: UInt16, image: CardImage?) async throws -> Card {
         try await api.uploadMultipart(
             path: "tod/cards",
             fields: [
@@ -129,7 +130,7 @@ struct LiveTruthOrDareService: TruthOrDareService {
                 // Пишут обычно на языке устройства — иначе бэкенд сохранит карточку как `en`.
                 "locale": CardLocale.current.rawValue,
                 // Бэкенд требует длительность таймера (секунды) для каждой карточки.
-                "duration": String(TouchChallenge.defaultTimerSeconds)
+                "duration": String(duration)
             ],
             file: image.map {
                 MultipartFile(fieldName: "image", fileName: "card", mimeType: $0.mimeType, data: $0.data)
@@ -162,11 +163,11 @@ struct LiveTruthOrDareService: TruthOrDareService {
         try await api.request(method: "POST", path: cardPath(id, "/submit"), authorized: true)
     }
 
-    func updateCard(id: UUID, text: String, type: CardType) async throws -> Card {
+    func updateCard(id: UUID, text: String, type: CardType, duration: UInt16) async throws -> Card {
         try await api.request(
             method: "PATCH",
             path: cardPath(id),
-            body: UpdateCardRequest(text: text, type: type),
+            body: UpdateCardRequest(text: text, type: type, duration: duration),
             authorized: true
         )
     }
@@ -225,20 +226,20 @@ struct LiveTruthOrDareService: TruthOrDareService {
 struct MockTruthOrDareService: TruthOrDareService {
     var artificialDelay: Duration = .milliseconds(300)
 
-    func createCard(text: String, type: CardType, image: CardImage?) async throws -> Card {
+    func createCard(text: String, type: CardType, duration: UInt16, image: CardImage?) async throws -> Card {
         try await Task.sleep(for: artificialDelay)
-        return Card(type: type, intensity: .pending, text: text, createdAt: .now, moderationStatus: .notRequested)
+        return Card(type: type, intensity: .pending, text: text, duration: duration, createdAt: .now, moderationStatus: .notRequested)
     }
 
     func submitCard(id: UUID) async throws -> Card {
         try await Task.sleep(for: artificialDelay)
         let card = Card.mocks.first { $0.id == id } ?? Card.mocks[0]
-        return Card(id: id, type: card.type, intensity: .pending, text: card.text, moderationStatus: .pending)
+        return Card(id: id, type: card.type, intensity: .pending, text: card.text, duration: card.duration, moderationStatus: .pending)
     }
 
-    func updateCard(id: UUID, text: String, type: CardType) async throws -> Card {
+    func updateCard(id: UUID, text: String, type: CardType, duration: UInt16) async throws -> Card {
         try await Task.sleep(for: artificialDelay)
-        return Card(id: id, type: type, intensity: .pending, text: text, moderationStatus: .notRequested)
+        return Card(id: id, type: type, intensity: .pending, text: text, duration: duration, moderationStatus: .notRequested)
     }
 
     func setCardImage(id: UUID, image: CardImage) async throws -> Card {
@@ -277,10 +278,10 @@ struct MockTruthOrDareService: TruthOrDareService {
 
 extension Card {
     static let mocks: [Card] = [
-        Card(type: .dare, text: "Dance like trump 30 seconds", moderationStatus: .approved),
+        Card(type: .dare, text: "Dance like trump 30 seconds", duration: 30, moderationStatus: .approved),
         Card(type: .truth, text: "What's a version of yourself you quietly gave up on, and do you actually miss that person or are you relieved they're gone?", moderationStatus: .approved),
         Card(type: .truth, intensity: .pending, text: "Who in this room would you call at 3 a.m. and why?", moderationStatus: .pending),
-        Card(type: .dare, intensity: .wild, text: "Talk only in questions for 30 seconds", moderationStatus: .approved),
+        Card(type: .dare, intensity: .wild, text: "Talk only in questions for 30 seconds", duration: 30, moderationStatus: .approved),
         Card(type: .truth, intensity: .pending, text: "What did you google last night?", moderationStatus: .notRequested),
         Card(type: .dare, intensity: .pending, text: "Send a voice message to your ex", moderationStatus: .rejected)
     ]
