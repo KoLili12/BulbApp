@@ -9,9 +9,23 @@ import SwiftUI
 
 @main
 struct BulbAppApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var session = SessionStore()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            Group {
+                if session.isAuthenticated {
+                    MainView()
+                } else {
+                    LoginView()
+                }
+            }
+            .animation(.default, value: session.isAuthenticated)
+            .environmentObject(session)
+            .environment(\.appEnvironment, .live(session: session))
+            // Окно к этому моменту уже создано — ставим сохранённую тему до первого кадра.
+            .onAppear { ThemeStore.shared.apply() }
         }
     }
 }

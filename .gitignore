@@ -1,0 +1,10 @@
+# Личные настройки Xcode: состояние окон, схемы и точки останова у каждого свои.
+xcuserdata/
+*.xcuserstate
+
+# Результаты сборки
+DerivedData/
+build/
+
+# macOS
+.DS_Store
