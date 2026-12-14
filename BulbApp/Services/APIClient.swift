@@ -82,7 +82,15 @@ struct MultipartFile {
 
 struct APIClient {
     /// Все сервисы за шлюзом Traefik: `auth` — `/api/v1/auth`, truth or dare — `/api/v1/tod`.
-    static let baseURL = URL(string: "http://api.localhost/api/v1")!
+    #if DEBUG
+    static let usesLocalServer = ProcessInfo.processInfo.environment["BALB_USE_LOCAL_API"] == "1"
+    #else
+    static let usesLocalServer = false
+    #endif
+
+    static let baseURL = usesLocalServer
+        ? URL(string: "http://api.localhost/api/v1")!
+        : URL(string: "https://api.balb.app/api/v1")!
 
     let session: URLSession
     weak var sessionStore: SessionStore?

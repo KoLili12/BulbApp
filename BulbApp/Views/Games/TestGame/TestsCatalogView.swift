@@ -80,6 +80,18 @@ struct TestsCatalogView: View {
                     .transition(.opacity)
             }
         }
+        .background { InteractiveBack(enabled: !isSearching) }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 15).onEnded { drag in
+                let dx = drag.translation.width
+                let dy = drag.translation.height
+                if (drag.startLocation.x <= 28 && dx > 70 && dx > abs(dy) * 1.5)
+                    || (drag.startLocation.y <= 56 && dy > 90 && dy > abs(dx) * 1.5) {
+                    closeSearch()
+                }
+            },
+            isEnabled: isSearching
+        )
         .animation(.easeInOut(duration: 0.25), value: errorKind)
         .task(id: [locale.identifier, viewModel.query]) {
             await viewModel.load(language: TestLanguage(locale), debounce: !viewModel.query.isEmpty)
@@ -87,9 +99,17 @@ struct TestsCatalogView: View {
         .fullScreenCover(isPresented: $isProfilePresented) {
             ProfileView(profileService: env.profileService)
         }
-        .fullScreenCover(item: $selectedTest) { test in
+        .navigationDestination(item: $selectedTest) { test in
             TestRunView(summary: test, service: env.testsService)
+                .navigationBarBackButtonHidden()
+                .toolbar(.hidden, for: .navigationBar)
         }
+    }
+
+    private func closeSearch() {
+        isSearchFocused = false
+        viewModel.query = ""
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { isSearching = false }
     }
 
     private var errorKind: ErrorScreenKind? {
@@ -216,11 +236,7 @@ struct TestsCatalogView: View {
             .frame(height: Layout.searchButtonSize)
             .glassEffect(.regular.tint(.white.opacity(0.6)), in: Capsule())
 
-            Button {
-                isSearchFocused = false
-                viewModel.query = ""
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { isSearching = false }
-            } label: {
+            Button(action: closeSearch) {
                 glassCircle(symbol: "xmark")
             }
             .buttonStyle(.plain)

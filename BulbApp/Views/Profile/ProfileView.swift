@@ -33,6 +33,14 @@ struct ProfileView: View {
     }
 
     var body: some View {
+        NavigationStack {
+            root
+                .toolbar(.hidden, for: .navigationBar)
+        }
+        .interactiveCover(enabled: !isPsychologicalProfilePresented && !isAvatarPickerPresented)
+    }
+
+    private var root: some View {
         ZStack {
             Color(lightHex: "B3B3B3", darkHex: "000000")
                 .ignoresSafeArea()
@@ -53,14 +61,17 @@ struct ProfileView: View {
                         withAnimation(.easeInOut(duration: 0.2)) { isAvatarPickerPresented = false }
                     }
                 )
-                .transition(.opacity)
+                .interactiveOverlay { isAvatarPickerPresented = false }
+                .transition(.move(edge: .bottom))
             }
         }
         .task {
             await viewModel.load()
         }
-        .fullScreenCover(isPresented: $isPsychologicalProfilePresented) {
+        .navigationDestination(isPresented: $isPsychologicalProfilePresented) {
             PsychologicalProfileView(service: env.profileService)
+                .navigationBarBackButtonHidden()
+                .toolbar(.hidden, for: .navigationBar)
         }
         .fullScreenCover(isPresented: $isMyCardsPresented) {
             MyCardsView(service: env.truthOrDareService)
@@ -145,7 +156,8 @@ struct ProfileView: View {
             ProfileSettingsRow(
                 systemImage: "envelope",
                 title: "Email",
-                value: viewModel.profile?.email ?? ""
+                value: viewModel.profile?.email ?? "",
+                wrapsValue: true
             ),
             ProfileSettingsRow(
                 systemImage: "key",

@@ -5,6 +5,11 @@
 
 import SwiftUI
 
+struct AuthAtTop: PreferenceKey {
+    static let defaultValue = true
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() }
+}
+
 enum AuthStep: Hashable {
     case login(email: String)
     case otp(email: String)
@@ -28,6 +33,7 @@ struct AuthFlowView: View {
     @Environment(\.appEnvironment) private var env
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var session: SessionStore
+    @State private var atTop = true
     @State private var path: [AuthStep] = []
     @State private var requestState = AuthRequestState()
 
@@ -94,6 +100,8 @@ struct AuthFlowView: View {
                 }
             }
         }
+        .onPreferenceChange(AuthAtTop.self) { atTop = $0 }
+        .interactiveCover(enabled: !requestState.isLoading, edgeBack: path.isEmpty, atTop: atTop)
         .environment(\.authRequestState, requestState)
         .environment(\.clearAuthError, { requestState.errorMessage = nil })
         // Ошибка относится к экрану, на котором случилась: при переходе её убираем.

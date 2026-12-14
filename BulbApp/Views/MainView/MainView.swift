@@ -39,6 +39,13 @@ struct MainView: View {
     }
 
     var body: some View {
+        NavigationStack {
+            root
+                .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var root: some View {
         ZStack(alignment: .topTrailing) {
             // Экран помещается целиком, поэтому без прокрутки.
             VStack(spacing: 0) {
@@ -53,7 +60,6 @@ struct MainView: View {
 
                 Spacer(minLength: 0)
             }
-            .ignoresSafeArea(edges: .top)
 
             ProfileAlienButton { isProfilePresented = true }
                 .padding(.top, Layout.profileButtonTop)
@@ -78,8 +84,10 @@ struct MainView: View {
         .fullScreenCover(isPresented: $isTruthOrDarePresented) {
             StartGameView(service: env.truthOrDareService)
         }
-        .fullScreenCover(isPresented: $isTestGamePresented) {
+        .navigationDestination(isPresented: $isTestGamePresented) {
             TestsCatalogView(service: env.testsService)
+                .navigationBarBackButtonHidden()
+                .toolbar(.hidden, for: .navigationBar)
         }
         .fullScreenCover(isPresented: $isCodeNamesPresented) {
             CodeNamesView()

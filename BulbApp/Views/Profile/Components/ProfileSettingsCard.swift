@@ -13,6 +13,7 @@ struct ProfileSettingsRow: Identifiable {
     let systemImage: String
     let title: String
     var value: String?
+    var wrapsValue = false
     var action: (() -> Void)?
 }
 
@@ -60,12 +61,15 @@ struct ProfileSettingsCard: View {
                 Text(value)
                     .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Color.text)
-                    .lineLimit(1)
+                    .lineLimit(row.wrapsValue ? nil : 1)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: row.wrapsValue)
                     .truncationMode(.middle)
             }
         }
         .padding(.horizontal, 23)
-        .frame(height: rowHeight)
+        .padding(.vertical, row.wrapsValue ? 10 : 0)
+        .frame(minHeight: rowHeight)
         .contentShape(Rectangle())
 
         if let action = row.action {
@@ -97,7 +101,7 @@ struct ProfileSettingsCard: View {
 #Preview {
     ProfileSettingsCard(rows: [
         ProfileSettingsRow(systemImage: "person.text.rectangle", title: "Name", value: "Vovik"),
-        ProfileSettingsRow(systemImage: "envelope", title: "Email", value: "vladimireally@gmail.com"),
+        ProfileSettingsRow(systemImage: "envelope", title: "Email", value: "very.long.email.address+profile@example.com", wrapsValue: true),
         ProfileSettingsRow(systemImage: "key", title: "Reset password", action: {}),
         ProfileSettingsRow(systemImage: "bookmark", title: "Saved", action: {})
     ])

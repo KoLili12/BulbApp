@@ -13,8 +13,10 @@ final class SessionStore: ObservableObject {
 
     var isAuthenticated: Bool { accessToken != nil }
 
-    private static let accessKey = "balb.access_token"
-    private static let refreshKey = "balb.refresh_token"
+    // Старые ключи принадлежат локальному серверу.
+    private static let keyPrefix = APIClient.usesLocalServer ? "balb." : "balb.api.balb.app."
+    private static let accessKey = keyPrefix + "access_token"
+    private static let refreshKey = keyPrefix + "refresh_token"
 
     /// Идущее обновление токенов. Refresh-токен одноразовый (ротация на бэкенде),
     /// поэтому параллельные 401 ждут одно общее обновление, а не шлют свои.

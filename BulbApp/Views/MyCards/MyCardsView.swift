@@ -36,6 +36,7 @@ struct MyCardsView: View {
                 .padding(.bottom, 4)
         }
         .background(Color.backMain.ignoresSafeArea())
+        .interactiveCover()
         .task { await reload() }
         .sheet(isPresented: $isCreatePresented) {
             CreateCardView(service: service) { card in

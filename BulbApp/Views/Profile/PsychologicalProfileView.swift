@@ -55,6 +55,7 @@ struct PsychologicalProfileView: View {
         }
         .foregroundStyle(Color.text)
         .background(Color.backMain.ignoresSafeArea())
+        .background { InteractiveBack() }
         .task(id: language) { await model.load(language) }
         .task(id: scenePhase == .active ? model.profile?.refreshStatus : nil) {
             while scenePhase == .active, let profile = model.profile, profile.updating {

@@ -23,25 +23,44 @@ struct StartGameView: View {
         self.service = service
     }
 
+    @State private var atTop = true
+
     var body: some View {
+        NavigationStack {
+            root
+                .toolbar(.hidden, for: .navigationBar)
+        }
+        .interactiveCover(enabled: !isStarting && presentedGame == nil, atTop: atTop)
+    }
+
+    private var root: some View {
         GeometryReader { proxy in
             ScrollView {
                 content
                     .frame(minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y <= -geometry.contentInsets.top + 1
+            } action: { _, top in
+                atTop = top
+            }
             .scrollIndicators(.hidden)
         }
         .background(Color.backMain.ignoresSafeArea())
         // Режим и колоду передаём через item: замыкание с isPresented читало бы
         // устаревшие значения, т.к. body от них не зависит.
-        .fullScreenCover(item: $presentedGame) { game in
-            switch game.mode {
-            case .spin:
-                SpinGameView(deck: game.deck)
-            case .touch:
-                TouchGameView(deck: game.deck)
+        .navigationDestination(item: $presentedGame) { game in
+            Group {
+                switch game.mode {
+                case .spin:
+                    SpinGameView(deck: game.deck)
+                case .touch:
+                    TouchGameView(deck: game.deck)
+                }
             }
+            .navigationBarBackButtonHidden()
+            .toolbar(.hidden, for: .navigationBar)
         }
         .alert(
             "Can't start the game",
@@ -167,10 +186,13 @@ struct StartGameView: View {
 }
 
 /// Открытая игра: режим и её колода.
-private struct PresentedGame: Identifiable {
+private struct PresentedGame: Hashable {
     let id = UUID()
     let mode: SelectedSpinTouch
     let deck: ChallengeDeck
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
 /// Пример подборки над настройками. Пока фиксированный.

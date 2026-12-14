@@ -49,6 +49,8 @@ struct AuthScreenContainer<Content: View, Footer: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.authRequestState) private var requestState
 
+    @State private var atTop = true
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -93,6 +95,11 @@ struct AuthScreenContainer<Content: View, Footer: View>: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .scrollBounceBehavior(.basedOnSize)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            geometry.contentOffset.y <= -geometry.contentInsets.top + 1
+        } action: { _, top in
+            atTop = top
+        }
         .safeAreaInset(edge: .bottom) {
             footer()
                 .padding(.horizontal, 30)
@@ -101,7 +108,11 @@ struct AuthScreenContainer<Content: View, Footer: View>: View {
                 .background(Color.backMain)
         }
         .background(Color.backMain.ignoresSafeArea())
-        .navigationBarBackButtonHidden(true)
+        .preference(key: AuthAtTop.self, value: atTop)
+        .background {
+            if showsBack { InteractiveBack(enabled: !requestState.isLoading) }
+        }
+        .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
     }
 
