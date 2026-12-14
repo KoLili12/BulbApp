@@ -6,12 +6,16 @@
 import SwiftUI
 import UIKit
 
-/// Поле из двух «облаков» точек со стиком посередине. Стик двигается только
-/// в пределах облака; пока его тянут, ближние точки притягиваются к нему,
-/// а отпущенные или оставшиеся позади пружинят обратно на место.
+/// Шкала согласия с подвижным стиком и подписью текущего ответа.
 struct DotJoystickField: View {
+    static let fieldHeight: CGFloat = 274
+
     /// Смещение стика от центра поля.
     @Binding var offset: CGSize
+    var onDragStarted: () -> Void = {}
+    var onDragEnded: (_ moved: Bool) -> Void = { _ in }
+
+    @State private var isSettling = false
 
     @State private var simulation = DotFieldSimulation()
     @State private var haptics = DotTouchHaptics()
@@ -23,21 +27,50 @@ struct DotJoystickField: View {
         GeometryReader { proxy in
             let center = CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
 
+            let answer = TestGameViewModel.answerValue(offset: offset, fieldWidth: proxy.size.width)
+            let label = Self.label(for: answer)
+
             ZStack {
-                TimelineView(.animation) { timeline in
+                TimelineView(.animation(paused: !isDragging && !isSettling)) { timeline in
                     Canvas { context, size in
+                        simulation.configure(size: size)
                         simulation.step(to: timeline.date)
                         drawDots(in: &context)
                     }
                 }
                 .allowsHitTesting(false)
 
+                Text(label)
+                    .figmaSFPro(size: 20, weight: .medium)
+                    .foregroundStyle(Color.startAccent)
+                    .contentTransition(.opacity)
+                    .animation(.easeOut(duration: 0.15), value: label)
+                    .position(x: center.x, y: center.y - 122)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+
                 JoystickKnob(isPressed: isDragging)
+                    .accessibilityValue(Text(label))
                     .position(x: center.x + offset.width, y: center.y + offset.height)
                     .gesture(dragGesture(center: center))
             }
-            .onAppear { simulation.configure(size: proxy.size) }
-            .onChange(of: proxy.size) { _, size in simulation.configure(size: size) }
+            .task(id: isDragging) {
+                guard !isDragging, isSettling else { return }
+                // Дать точкам вернуться на место и остановить отрисовку в покое.
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                isSettling = false
+            }
+        }
+    }
+
+    static func label(for value: Double) -> String {
+        switch value {
+        case ...(-0.8): "Disagree"
+        case ..<(-0.2): "Kinda disagree"
+        case ...0.2: "Not sure"
+        case ..<0.8: "Kinda agree"
+        default: "Agree"
         }
     }
 
@@ -46,6 +79,8 @@ struct DotJoystickField: View {
             .onChanged { value in
                 let start = dragStartOffset ?? offset
                 if dragStartOffset == nil {
+                    onDragStarted()
+                    isSettling = false
                     dragStartOffset = start
                     simulation.isPulling = true
                     haptics.prepare()
@@ -62,14 +97,17 @@ struct DotJoystickField: View {
                 haptics.update(touching: simulation.dotsTouched(byKnobAt: knob))
             }
             .onEnded { _ in
+                let moved = dragStartOffset != offset
+                isSettling = true
                 dragStartOffset = nil
                 simulation.isPulling = false
                 haptics.reset()
+                onDragEnded(moved)
             }
     }
 
     private func drawDots(in context: inout GraphicsContext) {
-        let color = GraphicsContext.Shading.color(Self.dotColor)
+        var path = Path()
         for dot in simulation.dots {
             let position = dot.position
             // Притянутая точка чуть подрастает — так видно, что её «зацепило».
@@ -81,18 +119,18 @@ struct DotJoystickField: View {
                 width: diameter,
                 height: diameter
             )
-            context.fill(Path(ellipseIn: rect), with: color)
+            path.addEllipse(in: rect)
         }
+        context.fill(path, with: .color(Self.dotColor))
     }
 
-    /// #ADADAD: в макете слой облака с прозрачностью 0.46, каждая точка — 0.88.
-    private static let dotColor = Color(red: 173 / 255, green: 173 / 255, blue: 173 / 255).opacity(0.46 * 0.88)
-    private static let dotDiameter: CGFloat = 3.8
+    private static let dotColor = Color(lightHex: "CECECE", darkHex: "66666B")
+    private static let dotDiameter: CGFloat = 3.6
 }
 
 // MARK: - Knob
 
-/// Стик из макета: светлый круг 77pt с мягкой тенью и объёмом.
+/// Стик из макета: светлый круг 74pt с мягкой тенью и объёмом.
 private struct JoystickKnob: View {
     let isPressed: Bool
 
@@ -127,8 +165,7 @@ final class DotFieldSimulation {
 
     // Форма облака — «песочные часы» на боку: в середине оно почти ровное (±32pt),
     // а ближе к краям экрана резко раскрывается вверх и вниз (до ±81pt).
-    // По ней ограничиваем ход стика; сами точки — из макета (`designDots`).
-    static let knobDiameter: CGFloat = 77
+    static let knobDiameter: CGFloat = 74
     static let maxPull: CGFloat = 14
     private static let edgeInset: CGFloat = 6.9
     private static let outerHalfHeight: CGFloat = 81.3
@@ -150,52 +187,22 @@ final class DotFieldSimulation {
 
     private var center: CGPoint { CGPoint(x: size.width / 2, y: size.height / 2) }
     /// Расстояние от центра до самой дальней колонки.
-    private var outerDistance: CGFloat { size.width / 2 - Self.edgeInset }
+    private var outerDistance: CGFloat { max(size.width / 2 - Self.edgeInset, 0) }
 
     func configure(size: CGSize) {
         guard size != self.size, size.width > 0 else { return }
         self.size = size
         knob = center
 
-        // Точки — ровно те, что в макете (два зеркальных «облака» по 393 pt,
-        // наложенные друг на друга). На экранах другой ширины растягиваем по X.
-        let scaleX = size.width / Self.designWidth
-        dots = Self.designDots.map { point in
-            Dot(rest: CGPoint(x: center.x + point.x * scaleX, y: center.y + point.y))
+        // 25 колонок по 5 точек. Средний ряд прямой, остальные расходятся к краям.
+        dots = (-12...12).flatMap { column -> [Dot] in
+            let dx = outerDistance * CGFloat(column) / 12
+            let spacing = halfHeight(atDistance: abs(dx)) / 2
+            return (-2...2).map { row in
+                Dot(rest: CGPoint(x: center.x + dx, y: center.y + CGFloat(row) * spacing))
+            }
         }
     }
-
-    /// Ширина экрана в макете.
-    private static let designWidth: CGFloat = 393
-
-    /// Центры точек из макета относительно центра поля (поле 393 × 304, центр — под стиком).
-    private static let designDots: [CGPoint] = [
-        (-92.2, -65.2), (-92.2, -43.4), (-92.2, -21.6), (-92.2, 0.2), (-92.2, 22.0), (-92.2, 43.8), (-92.2, 65.6), 
-        (-75.7, -63.2), (-75.7, -42.4), (-75.7, -21.6), (-75.7, -0.8), (-75.7, 20.0), (-75.7, 40.8), (-75.7, 61.6), 
-        (-59.1, -60.2), (-59.1, -40.4), (-59.1, -20.6), (-59.1, -0.8), (-59.1, 19.0), (-59.1, 38.8), (-59.1, 58.6), 
-        (-42.6, -57.0), (-42.6, -19.0), (-42.6, 0.0), (-42.6, 19.0), (-40.6, -36.1), (-40.6, 50.9), (-38.6, 33.9), 
-        (-26.0, -38.0), (-26.0, -19.0), (-26.0, 0.0), (-26.0, 19.0), (-26.0, 38.0), (-25.6, -50.1), (-25.6, 50.9), 
-        (-11.0, -38.0), (-11.0, -19.0), (-11.0, 0.0), (-11.0, 19.0), (-11.0, 38.0), (-10.6, -49.1), (-10.6, 50.9), 
-        (5.5, -38.0), (5.5, -19.0), (5.5, 0.0), (5.5, 19.0), (5.5, 38.0), (5.9, -49.1), (5.9, 50.9), (18.4, -53.1), 
-        (21.4, 52.9), (22.0, -38.0), (22.0, -19.0), (22.0, 0.0), (22.0, 19.0), (22.0, 38.0), (-172.6, -84.1), 
-        (-172.6, 83.9), (34.4, -36.1), (34.4, 34.9), (36.4, 54.9), (38.6, -57.0), (38.6, -19.0), (38.6, 0.0), (38.6, 
-        19.0), (-172.2, -52.4), (-172.2, -25.6), (-172.2, 1.2), (-172.2, 28.0), (-172.2, 54.8), (55.1, -60.2), (55.1, 
-        -40.4), (55.1, -20.6), (55.1, -0.8), (55.1, 19.0), (55.1, 38.8), (55.1, 58.6), (71.7, -63.2), (71.7, -42.4), 
-        (71.7, -21.6), (71.7, -0.8), (71.7, 20.0), (71.7, 40.8), (71.7, 61.6), (88.2, -65.2), (88.2, -43.4), (88.2, 
-        -21.6), (88.2, 0.2), (88.2, 22.0), (88.2, 43.8), (88.2, 65.6), (104.2, -68.2), (104.2, -45.4), (104.2, 
-        -22.6), (104.2, 0.2), (104.2, 23.0), (104.2, 45.8), (104.2, 68.6), (120.2, -70.2), (120.2, -46.4), (120.2, 
-        -22.6), (120.2, 1.2), (120.2, 25.0), (120.2, 48.8), (120.2, 72.6), (136.2, -73.2), (136.2, -48.4), (136.2, 
-        -23.6), (136.2, 1.2), (136.2, 26.0), (136.2, 50.8), (136.2, 75.6), (152.2, -76.2), (152.2, -50.4), (152.2, 
-        -24.6), (152.2, 1.2), (152.2, 27.0), (152.2, 52.8), (152.2, 78.6), (166.4, 83.9), (168.2, -52.4), (168.2, 
-        -25.6), (168.2, 1.2), (168.2, 28.0), (168.2, 54.8), (168.4, -82.1), (185.2, -27.6), (185.2, 1.2), (185.2, 
-        30.0), (185.2, 58.8), (185.4, -99.1), (185.4, -62.1), (185.4, 95.9), (-156.2, -76.2), (-156.2, -50.4), 
-        (-156.2, -24.6), (-156.2, 1.2), (-156.2, 27.0), (-156.2, 52.8), (-156.2, 78.6), (-140.2, -73.2), (-140.2, 
-        -48.4), (-140.2, -23.6), (-140.2, 1.2), (-140.2, 26.0), (-140.2, 50.8), (-140.2, 75.6), (-189.6, -93.1), 
-        (-189.6, 90.9), (-189.2, -56.4), (-189.2, -27.6), (-189.2, 1.2), (-189.2, 30.0), (-189.2, 58.8), (-124.2, 
-        -70.2), (-124.2, -46.4), (-124.2, -22.6), (-124.2, 1.2), (-124.2, 25.0), (-124.2, 48.8), (-124.2, 72.6), 
-        (-108.2, -68.2), (-108.2, -45.4), (-108.2, -22.6), (-108.2, 0.2), (-108.2, 23.0), (-108.2, 45.8), (-108.2, 
-        68.6)
-    ].map { CGPoint(x: $0.0, y: $0.1) }
 
     /// Полувысота облака на расстоянии `distance` от центра: вогнутые края,
     /// у центра облако уже, к краям экрана — шире.
@@ -305,6 +312,6 @@ final class DotTouchHaptics {
 #Preview {
     @Previewable @State var offset = CGSize.zero
     DotJoystickField(offset: $offset)
-        .frame(height: 304)
+        .frame(height: DotJoystickField.fieldHeight)
         .background(Color.backMain)
 }

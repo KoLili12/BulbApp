@@ -16,8 +16,6 @@ struct TestGameView: View {
     private enum Layout {
         static let questionTop: CGFloat = 96
         static let questionMinHeight: CGFloat = 118
-        static let fieldHeight: CGFloat = 304
-        static let fieldToButtons: CGFloat = 41
         static let buttonHeight: CGFloat = 52
         static let buttonSpacing: CGFloat = 30
         static let buttonsLeading: CGFloat = 28
@@ -43,12 +41,9 @@ struct TestGameView: View {
             Spacer(minLength: 16)
 
             DotJoystickField(offset: $viewModel.currentOffset)
-                .frame(height: Layout.fieldHeight)
+                .frame(height: DotJoystickField.fieldHeight)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewModel.fieldWidth = $0 }
                 .id(viewModel.index)
-
-            Spacer()
-                .frame(height: Layout.fieldToButtons)
 
             buttons
         }

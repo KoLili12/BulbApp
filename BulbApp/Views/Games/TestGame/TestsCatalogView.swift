@@ -85,8 +85,7 @@ struct TestsCatalogView: View {
             DragGesture(minimumDistance: 15).onEnded { drag in
                 let dx = drag.translation.width
                 let dy = drag.translation.height
-                if (drag.startLocation.x <= 28 && dx > 70 && dx > abs(dy) * 1.5)
-                    || (drag.startLocation.y <= 56 && dy > 90 && dy > abs(dx) * 1.5) {
+                if drag.startLocation.x <= 28 && dx > 70 && dx > abs(dy) * 1.5 {
                     closeSearch()
                 }
             },
@@ -165,6 +164,10 @@ struct TestsCatalogView: View {
             .padding(.bottom, 100)
             .frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.always, axes: .vertical)
+        .refreshable {
+            await viewModel.load(language: TestLanguage(locale))
+        }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.immediately)
         .overlay { placeholder }
@@ -191,6 +194,7 @@ struct TestsCatalogView: View {
             .padding(.horizontal, 40)
         case .loaded where viewModel.tests.isEmpty:
             Text(viewModel.query.isEmpty ? "No tests yet" : "Nothing found")
+                .allowsHitTesting(false)
                 .figmaSFPro(size: 16, weight: .medium)
                 .foregroundStyle(Color.text.opacity(0.5))
         case .loaded:
